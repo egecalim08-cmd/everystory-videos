@@ -455,3 +455,258 @@ def gym_photo_surface(w=1000, h=1250):
     c.rectangle(0, 0, W, HH); c.set_source(g); c.fill()
     _GYM[(w, h)] = s
     return s
+
+
+# ---------------------------------------------------------------- Part 4 additions
+def text_c(ctx, text, x, y, size, col='#FFFFFF', bold=True, a=1.0):
+    ctx.save()
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+    ctx.set_font_size(size); ext = ctx.text_extents(text)
+    setc(ctx, col, a); ctx.move_to(x - ext.x_advance / 2, y); ctx.show_text(text)
+    ctx.restore()
+
+def roof_door(ctx, t, open_=0.0, alarm=0.0, dark=0.0):
+    """top landing: grey steel roof door with a push bar and the red alarm sign. open_ 0..1 floods it with daylight."""
+    vgrad(ctx, 0, 0, W, H, '#33373D', '#1F2226')
+    setc(ctx, '#2A2D32')
+    for k in range(12):
+        ctx.rectangle(0, 80 + k * 140, W, 4); ctx.fill()
+    vgrad(ctx, 0, 1540, W, H - 1540, '#3A3E44', '#17191C')
+    # frame + daylight behind
+    setc(ctx, '#4E5760'); ctx.rectangle(230, 380, 620, 1180); ctx.fill()
+    if open_ > 0:
+        vgrad(ctx, 255, 405, 570, 1135, '#FFFFFF', '#CFE3F5')
+    dw = 570 * (1 - 0.92 * ease(open_))
+    vgrad(ctx, 255, 405, dw, 1135, '#7C8790', '#59626A')
+    if dw > 120:
+        setc(ctx, '#C9CED6'); rrect(ctx, 255 + dw * 0.1, 1010, dw * 0.8, 46, 14); ctx.fill()   # push bar
+        setc(ctx, '#8E959E'); rrect(ctx, 255 + dw * 0.1, 1050, dw * 0.8, 10, 4); ctx.fill()
+        # red alarm sign on the door
+        sx, sy, sw, sh = 255 + dw * 0.5 - 200 * dw / 570, 640, 400 * dw / 570, 250
+        setc(ctx, '#C1121F'); rrect(ctx, sx, sy, sw, sh, 12); ctx.fill()
+        setc(ctx, '#FFFFFF'); ctx.set_line_width(5); rrect(ctx, sx + 12, sy + 12, sw - 24, sh - 24, 8); ctx.stroke()
+        ctx.save(); ctx.translate(sx + sw / 2, 0); ctx.scale(dw / 570, 1)
+        text_c(ctx, 'EMERGENCY EXIT ONLY', 0, sy + 82, 34)
+        text_c(ctx, 'ALARM', 0, sy + 158, 66)
+        text_c(ctx, 'WILL SOUND', 0, sy + 214, 46)
+        ctx.restore()
+    if open_ > 0:
+        glow(ctx, 255 + dw + (570 - dw) / 2, 900, 900, '#FFFFFF', 0.5 * ease(open_))
+    # alarm box above the door
+    setc(ctx, '#D9DDE1'); rrect(ctx, 470, 270, 140, 80, 10); ctx.fill()
+    on = alarm > 0 and (t * 4) % 1 < 0.5
+    glow(ctx, 540, 300, 420, '#FF2A2A', 0.7 * alarm if on else 0.0)
+    setc(ctx, '#FF3B3B' if on else '#7A1010'); circle(ctx, 540, 305, 26); ctx.fill()
+    if dark > 0:
+        setc(ctx, '#050A18', 0.7 * dark); ctx.rectangle(0, 0, W, H); ctx.fill()
+
+def phone_power_off(ctx, t, t0, slide_t=0.9):
+    """iOS-style power-off screen: 'slide to power off' slider, then the screen goes black."""
+    px, py, pw, ph = phone_frame(ctx, t)
+    s = ease(prog(t, t0, t0 + slide_t))
+    off = prog(t, t0 + slide_t + 0.15, t0 + slide_t + 0.55)
+    vgrad(ctx, px, py, pw, ph, '#2B2F3A', '#0E1016')
+    rrect(ctx, px, py, pw, ph, 78)
+    sx, sy, sw, sh = px + 70, py + 300, pw - 140, 150
+    setc(ctx, '#FFFFFF', 0.22); rrect(ctx, sx, sy, sw, sh, sh / 2); ctx.fill()
+    knob = sx + 10 + s * (sw - sh)
+    setc(ctx, '#FFFFFF', 0.95); circle(ctx, knob + sh / 2 - 10, sy + sh / 2, sh / 2 - 12); ctx.fill()
+    # power glyph
+    setc(ctx, '#FF3B30'); ctx.set_line_width(10); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    cx, cy = knob + sh / 2 - 10, sy + sh / 2
+    ctx.arc(cx, cy, 30, -math.pi / 2 + 0.6, 3 * math.pi / 2 - 0.6); ctx.stroke()
+    ctx.move_to(cx, cy - 40); ctx.line_to(cx, cy - 8); ctx.stroke()
+    text_c(ctx, 'slide to power off', sx + sw / 2 + 50, sy + sh / 2 + 14, 40, '#FFFFFF', False, 0.8 * (1 - s))
+    setc(ctx, '#FFFFFF', 0.15); circle(ctx, px + pw / 2, py + ph - 330, 70); ctx.fill()
+    ctx.set_line_width(6); setc(ctx, '#FFFFFF', 0.9)
+    ctx.move_to(px + pw / 2 - 22, py + ph - 352); ctx.line_to(px + pw / 2 + 22, py + ph - 308); ctx.stroke()
+    ctx.move_to(px + pw / 2 + 22, py + ph - 352); ctx.line_to(px + pw / 2 - 22, py + ph - 308); ctx.stroke()
+    text_c(ctx, 'Cancel', px + pw / 2, py + ph - 220, 34, '#FFFFFF', False, 0.8)
+    if off > 0:
+        setc(ctx, '#000000', off); rrect(ctx, px, py, pw, ph, 78); ctx.fill()
+    hands(ctx, px, py, pw, ph)
+
+def stairwell_down(ctx, t, door_light=0.0, climbers=0.0):
+    """looking down the stairwell shaft over the rail: flights spiralling down to a doorway far below.
+    door_light 0..1 = the bottom door bangs open (red hall light); climbers 0..1 = shadows/hands coming up."""
+    vgrad(ctx, 0, 0, W, H, '#2C3036', '#0A0B0D')
+    cx, cy = 560, 1180
+    for k in range(7):          # nested flights, getting smaller and darker
+        f = k / 7
+        w = lerp(1080, 150, f ** 0.8); h = lerp(1500, 210, f ** 0.8)
+        x0, y0 = cx - w / 2 + 40 * math.sin(k * 1.3), cy - h / 2 + 150 * f
+        sh = lerp(1.0, 0.15, f)
+        setc(ctx, _mix('#4E535B', '#0C0D10', 1 - sh)); ctx.set_line_width(lerp(40, 6, f))
+        ctx.rectangle(x0, y0, w, h); ctx.stroke()
+        setc(ctx, _mix('#D9B23A', '#0C0D10', 1 - sh * 0.8), 0.7); ctx.set_line_width(lerp(8, 2, f))
+        ctx.move_to(x0, y0 + h * 0.3); ctx.line_to(x0 + w * 0.5, y0); ctx.stroke()
+        # handrail
+        setc(ctx, _mix('#8E959E', '#0C0D10', 1 - sh)); ctx.set_line_width(lerp(22, 3, f))
+        ctx.rectangle(x0 + 30 * (1 - f), y0 + 30 * (1 - f), w - 60 * (1 - f), h - 60 * (1 - f)); ctx.stroke()
+    # the shaft bottom + door
+    bx, by = cx - 60, cy + 120
+    setc(ctx, '#050506'); ctx.rectangle(bx - 30, by - 40, 180, 140); ctx.fill()
+    if door_light > 0:
+        setc(ctx, '#FF3B3B', 0.85 * door_light); ctx.rectangle(bx, by - 25, 60 * door_light + 8, 110); ctx.fill()
+        glow(ctx, bx + 30, by + 30, 420, '#FF2A2A', 0.45 * door_light)
+    if climbers > 0:
+        # silhouettes on the lower flights + grey hands sliding up the rails
+        for k in range(9):
+            ph = (k * 0.37 + climbers * 0.6) % 1
+            f = lerp(0.75, 0.35, ph)
+            w = lerp(1080, 150, f ** 0.8); h = lerp(1500, 210, f ** 0.8)
+            x = cx - w / 2 + (k * 97 % 100) / 100 * w; y = cy - h / 2 + 150 * f + (h if k % 2 else 0) * 0.9
+            r = lerp(58, 20, f)
+            setc(ctx, '#08090B', 0.9 * min(1, climbers * 2)); circle(ctx, x, y, r); ctx.fill()
+            ellipse(ctx, x, y + r * 1.8, r * 1.3, r * 1.4); ctx.fill()
+            glow(ctx, x - r * 0.3, y, r * 1.2, '#FFFFFF', 0.25 * climbers)
+            setc(ctx, '#F4F6F2', 0.9 * climbers); circle(ctx, x - r * 0.3, y - r * 0.1, r * 0.18); ctx.fill(); circle(ctx, x + r * 0.3, y - r * 0.1, r * 0.18); ctx.fill()
+        for k in range(4):     # grey hands gripping the nearest rail, sliding up
+            u = (k * 0.29 + climbers * 0.5) % 1
+            hx = 120 + u * 840; hy = 1180 + 560 * (1 - abs(2 * u - 1)) * 0.15 + 520
+            a = min(1, climbers * 1.5)
+            setc(ctx, '#A7A6A2', a); rrect(ctx, hx - 34, hy - 26, 68, 52, 20); ctx.fill()
+            for j in range(4):
+                setc(ctx, '#A7A6A2', a); rrect(ctx, hx - 32 + j * 17, hy - 52, 14, 40, 7); ctx.fill()
+                setc(ctx, '#6E6C68', a); rrect(ctx, hx - 31 + j * 17, hy - 52, 12, 10, 4); ctx.fill()
+
+def _mix(c1, c2, f):
+    a, b = hexc(c1), hexc(c2)
+    r, g, bb = (a[i] + (b[i] - a[i]) * f for i in range(3))
+    return '#%02X%02X%02X' % (int(r * 255), int(g * 255), int(bb * 255))
+
+def rooftop(ctx, t, wind=1.0):
+    """flat school roof at mid-morning: overcast sky, distant town, HVAC units, gravel, the open door hut."""
+    vgrad(ctx, 0, 0, W, 1100, '#8FA3B5', '#D7DEE3')
+    # clouds drifting
+    for k in range(5):
+        x = (k * 260 + t * 12 * (1 + k * 0.2)) % (W + 400) - 200
+        setc(ctx, '#FFFFFF', 0.25); ellipse(ctx, x, 180 + k * 110, 260, 50); ctx.fill()
+    # smoke columns on the horizon
+    for x0, h in ((180, 380), (820, 300)):
+        for j in range(8):
+            yy = 980 - j * h / 8; xx = x0 + 18 * math.sin(j * 0.9 + t * 0.6) + j * 10
+            setc(ctx, '#4A4F55', 0.35 - j * 0.03); circle(ctx, xx, yy, 38 + j * 8); ctx.fill()
+    # town silhouette
+    setc(ctx, '#6E7B86')
+    for k in range(14):
+        x = k * 80; hh = 60 + (k * 37) % 90
+        ctx.rectangle(x, 1000 - hh, 70, hh + 20); ctx.fill()
+    setc(ctx, '#55616B'); ctx.rectangle(0, 1010, W, 30); ctx.fill()
+    # roof surface
+    vgrad(ctx, 0, 1040, W, H - 1040, '#8C8C88', '#5E5E5A')
+    setc(ctx, '#000000', 0.08)
+    for k in range(40):
+        ctx.rectangle((k * 131) % W, 1060 + (k * 53) % (H - 1060), 6, 4); ctx.fill()
+    # parapet (front edge)
+    setc(ctx, '#B9B7AF'); ctx.rectangle(0, 1040, W, 26); ctx.fill()
+    # HVAC unit left, door hut right
+    setc(ctx, '#A9AFB4'); ctx.rectangle(40, 900, 260, 210); ctx.fill()
+    setc(ctx, '#7F868C')
+    for k in range(6):
+        ctx.rectangle(60, 920 + k * 30, 220, 10); ctx.fill()
+    setc(ctx, '#9A9C98'); ctx.rectangle(760, 760, 320, 360); ctx.fill()
+    setc(ctx, '#EDEFF0'); ctx.rectangle(820, 840, 160, 280); ctx.fill()          # open door, light inside
+    setc(ctx, '#7C8790'); poly(ctx, [(820, 840), (760, 820), (760, 1140), (820, 1120)]); ctx.fill()
+
+def roof_edge_pov(ctx, t, lean=0.0):
+    """POV walking to the parapet and looking over: lean 0..1 tilts the view down to the parking lot."""
+    off = lean * 900
+    ctx.save(); ctx.translate(0, -off)
+    vgrad(ctx, 0, -200, W, 1100, '#8FA3B5', '#D7DEE3')
+    setc(ctx, '#6E7B86')
+    for k in range(14):
+        x = k * 80; hh = 60 + (k * 37) % 90
+        ctx.rectangle(x, 900 - hh, 70, hh + 20); ctx.fill()
+    # ground far below (parking lot top), revealed as you lean
+    parking_lot(ctx, t, 0, 900, W, 1900, crowd=1.0, look_up=0.0)
+    ctx.restore()
+    # parapet + your hands on it (foreground)
+    py = lerp(1500, 1750, lean)
+    vgrad(ctx, 0, py, W, H - py, '#C9C7BF', '#8E8C85')
+    setc(ctx, '#6E6C66'); ctx.rectangle(0, py, W, 10); ctx.fill()
+    for hx, d in ((300, -1), (780, 1)):
+        setc(ctx, '#9B2F2F'); poly(ctx, [(hx - 70, py + 50), (hx + 70, py + 50), (hx + 150 + d * 120, H + 20), (hx - 150 + d * 120, H + 20)]); ctx.fill()
+        setc(ctx, '#7A2424'); poly(ctx, [(hx - 70, py + 50), (hx + 70, py + 50), (hx + 80, py + 90), (hx - 80, py + 90)]); ctx.fill()
+        setc(ctx, '#C68A5E'); ellipse(ctx, hx, py + 22, 92, 48); ctx.fill()
+        for j in range(4):
+            setc(ctx, '#B57A50'); rrect(ctx, hx - 70 + j * 38, py - 26, 30, 50, 14); ctx.fill()
+
+def _lot(ctx, t, x0, y0, w, h, crowd, look_up, scale, seed):
+    import random as _r
+    rng = _r.Random(seed)
+    vgrad(ctx, x0, y0, w, h, '#4A4C4F', '#3A3C3F')
+    # parking lines
+    setc(ctx, '#E8E6DA', 0.7)
+    rows = int(h / (360 * scale)) + 1
+    for r in range(rows):
+        yy = y0 + 120 * scale + r * 360 * scale
+        for k in range(int(w / (130 * scale)) + 1):
+            ctx.rectangle(x0 + k * 130 * scale, yy, 5 * scale, 170 * scale); ctx.fill()
+    # cars
+    cols = ['#9E2B25', '#2F4F7A', '#D9D9D9', '#1E1E1E', '#6B6F78', '#3F7A5A']
+    cars = []
+    for r in range(rows):
+        yy = y0 + 125 * scale + r * 360 * scale
+        for k in range(int(w / (130 * scale))):
+            if rng.random() < 0.55:
+                cx = x0 + k * 130 * scale + 65 * scale
+                cars.append((cx - 52 * scale, yy, cx + 52 * scale, yy + 170 * scale))
+                setc(ctx, rng.choice(cols)); rrect(ctx, cx - 45 * scale, yy + 8 * scale, 90 * scale, 155 * scale, 22 * scale); ctx.fill()
+                setc(ctx, '#1A2430', 0.85); rrect(ctx, cx - 36 * scale, yy + 40 * scale, 72 * scale, 40 * scale, 8 * scale); ctx.fill()
+    # crowd (heads from above)
+    n = int(260 * crowd * (w * h) / (1080 * 1900) / scale ** 2)
+    skins = ['#A9A7A2', '#9E9C97', '#B2B0AB', '#8F8D88']
+    hairs = ['#151010', '#2B1D16', '#5A2E1A', '#C79A4B', '#3A2E25', '#8E8E8E']
+    shirts = ['#4B5D7A', '#7A4B8C', '#3F7A5A', '#B04A3A', '#6B6F78', '#D9772B', '#1F5E3A', '#E3B23C']
+    shirts = [_mix(c_, '#2A2C2F', 0.4) for c_ in shirts]
+    placed = 0
+    while placed < n:
+        x = x0 + rng.random() * w; y = y0 + rng.random() * h
+        if any(a <= x <= c_ and b <= y <= d for (a, b, c_, d) in cars):
+            continue
+        placed += 1
+        sway = 2 * scale * math.sin(t * 1.3 + placed)
+        r = 16 * scale * (0.85 + 0.3 * rng.random())
+        setc(ctx, '#000000', 0.25); ellipse(ctx, x + 8 * scale, y + 10 * scale, r * 1.7, r * 1.2); ctx.fill()
+        setc(ctx, rng.choice(shirts)); ellipse(ctx, x + sway, y + r * 0.9, r * 1.6, r * 1.05); ctx.fill()     # shoulders
+        if look_up > 0.5:
+            setc(ctx, rng.choice(skins)); circle(ctx, x + sway, y, r); ctx.fill()
+            setc(ctx, rng.choice(hairs)); ctx.arc(x + sway, y, r, math.pi, 2 * math.pi); ctx.fill()
+            for ex in (-0.38, 0.38):
+                glow(ctx, x + sway + ex * r, y + r * 0.2, r * 0.7, '#FFFFFF', 0.4)
+                setc(ctx, '#F4F6F2'); circle(ctx, x + sway + ex * r, y + r * 0.2, r * 0.2); ctx.fill()
+        else:
+            setc(ctx, rng.choice(hairs)); circle(ctx, x + sway, y, r); ctx.fill()
+
+def parking_lot(ctx, t, x0, y0, w, h, crowd=1.0, look_up=0.0, scale=1.0, seed=5):
+    """top-down parking lot with cars and a crowd of infected standing between them; look_up>0.5 shows their faces."""
+    _lot(ctx, t, x0, y0, w, h, crowd, look_up, scale, seed)
+
+def faces_up(ctx, t, zoom=1.0, seed=9):
+    """close, high-angle view of the crowd: grey faces tilted up toward the camera, white eyes, mouths slack."""
+    import random as _r
+    rng = _r.Random(seed)
+    vgrad(ctx, 0, 0, W, H, '#3A3C3F', '#2A2C2F')
+    skins = ['#A9A7A2', '#9E9C97', '#B2B0AB', '#8F8D88']
+    hairs = ['#151010', '#2B1D16', '#5A2E1A', '#C79A4B', '#3A2E25', '#8E8E8E']
+    shirts = ['#4B5D7A', '#7A4B8C', '#3F7A5A', '#B04A3A', '#6B6F78', '#D9772B', '#1F5E3A', '#E3B23C']
+    pts = []
+    for row in range(9):
+        for k in range(6):
+            pts.append(((k + 0.5 + (row % 2) * 0.5) / 6 * W + rng.uniform(-40, 40) - 40, -80 + row * 250 + rng.uniform(-40, 40), rng.uniform(0.85, 1.15)))
+    pts.sort(key=lambda p: p[1])
+    for (x, y, s) in pts:
+        r = 78 * s * zoom
+        sway = 4 * math.sin(t * 1.2 + x)
+        setc(ctx, '#000000', 0.3); ellipse(ctx, x + 14, y + 20, r * 1.9, r * 1.4); ctx.fill()
+        setc(ctx, rng.choice(shirts)); ellipse(ctx, x + sway, y + r * 1.25, r * 1.9, r * 1.0); ctx.fill()
+        sk = rng.choice(skins)
+        setc(ctx, sk); ellipse(ctx, x + sway, y, r * 0.92, r); ctx.fill()
+        hr = rng.choice(hairs)
+        setc(ctx, hr); ctx.save(); ellipse(ctx, x + sway, y - r * 0.15, r * 0.98, r * 0.9); ctx.clip()
+        ctx.rectangle(x + sway - r * 1.2, y - r * 1.3, r * 2.4, r * 0.75); ctx.fill(); ctx.restore()
+        for ex in (-0.36, 0.36):
+            glow(ctx, x + sway + ex * r, y + r * 0.05, r * 0.55, '#FFFFFF', 0.35)
+            setc(ctx, '#F4F6F2'); ellipse(ctx, x + sway + ex * r, y + r * 0.05, r * 0.19, r * 0.2); ctx.fill()
+        setc(ctx, '#3A1E1A'); ellipse(ctx, x + sway, y + r * 0.55, r * 0.17, r * 0.13); ctx.fill()
