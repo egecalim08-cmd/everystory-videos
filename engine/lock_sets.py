@@ -8,6 +8,9 @@ LOOKS['reyes'] = dict(skin='#B9835C', hair='#3A2E26', hairstyle='short', beard=T
                       pants='#3A3A40', shoes='#2A2A2A', pack=None, hood=False)
 LOOKS['ty'] = dict(skin='#A7A6A2', hair='#2B2018', hairstyle='short', jacket='#1F5E3A', jacket_dark='#184B2E', sleeve='#E8E4D8',
                    pants='#2E3440', shoes='#DDDDDD', pack=None, hood=False, knocker=True)
+LOOKS['jordan'] = dict(skin='#E2B48E', hair='#C9A25A', hairstyle='messy', jacket='#D9772B', jacket_dark='#B45F1F',
+                      pants='#2F3646', shoes='#EDEDED', pack='#2F4F7A', hood=True)
+LOOKS['jordan_inf'] = dict(LOOKS['jordan'], skin='#A9A7A2', knocker=True)   # Part 2+: infected Jordan
 STUDENTS = [
     dict(skin='#8D5A3B', hair='#151010', hairstyle='short', jacket='#4B5D7A', jacket_dark='#3C4B63', pants='#2B2B33', shoes='#DDD', pack=None, hood=True),
     dict(skin='#F1C9A5', hair='#C79A4B', hairstyle='long', jacket='#7A4B8C', jacket_dark='#5F3A6E', pants='#30303A', shoes='#EEE', pack=None, hood=False),
@@ -181,8 +184,8 @@ def phone_alert(ctx, t, appear=0.2, shake=0.0):
     ctx.restore()
     hands(ctx, px, py, pw, ph)
 
-def phone_chat(ctx, t, contact, msgs, shake=0.0):
-    """msgs: list of (appear_time, text, mine, typing_before)"""
+def phone_chat(ctx, t, contact, msgs, shake=0.0, sender=None):
+    """msgs: list of (appear_time, text, mine, typing_before); sender = name shown above incoming bubbles (group chat)"""
     px, py, pw, ph = phone_frame(ctx, t, shake)
     setc(ctx, '#000000'); rrect(ctx, px, py, pw, ph, 78); ctx.fill()
     # header
@@ -218,6 +221,9 @@ def phone_chat(ctx, t, contact, msgs, shake=0.0):
         bw = tw + 80
         bh = 58 + 72 * len(lines)
         bx = px + pw - 50 - bw if mine else px + 50
+        if sender and not mine:
+            ctx.save(); ctx.set_font_size(30); setc(ctx, '#8E8E93', a); ctx.move_to(bx + 30, y + 6); ctx.show_text(sender); ctx.restore()
+            y += 30
         setc(ctx, '#0A84FF' if mine else '#2C2C2E', a); rrect(ctx, bx, y, bw, bh, 60); ctx.fill()
         setc(ctx, '#FFFFFF', a)
         for li, ln in enumerate(lines):
@@ -232,3 +238,41 @@ def hands(ctx, px, py, pw, ph):
     setc(ctx, '#9E6A45')
     ellipse(ctx, px + 70, py + ph - 10, 55, 40); ctx.fill()
     ellipse(ctx, px + pw - 70, py + ph - 10, 55, 40); ctx.fill()
+
+
+def door_gap_pov(ctx, inner_draw, t, gap=0.4, door_col='#3A2C20'):
+    """inside the dark room looking out through a door opened `gap` (0..1) — the hallway is visible in the gap."""
+    gx0 = 300; gw = 30 + 540 * gap
+    ctx.save(); ctx.rectangle(gx0, 0, gw, H); ctx.clip()
+    inner_draw(ctx, gx0, 0, gw, H)
+    ctx.restore()
+    setc(ctx, '#07090E'); ctx.rectangle(0, 0, gx0, H); ctx.fill()          # frame side, dark room
+    vgrad(ctx, gx0 + gw, 0, W - gx0 - gw, H, door_col, '#1E160F')          # the door panel
+    setc(ctx, '#000000', 0.5); ctx.rectangle(gx0 + gw, 0, 22, H); ctx.fill()
+    setc(ctx, '#C9CED6', 0.8); rrect(ctx, gx0 + gw + 60, 1080, 26, 90, 8); ctx.fill()   # handle
+    glow(ctx, gx0 + gw / 2, H / 2, 500, '#BFD6FF', 0.12)
+
+def door_edge_close(ctx, t, gap=0.25, hand=1.0, red=0.6):
+    """extreme close-up of the door edge: hallway light in the gap, optional gray fingers curling around it."""
+    vgrad(ctx, 0, 0, W, H, '#0A0D14', '#050608')
+    ex = 470
+    gw = 20 + 260 * gap
+    vgrad(ctx, ex - gw, 0, gw, H, '#C9D4E0', '#7F8A96')                    # light through the gap
+    setc(ctx, '#FF1E1E', 0.25 * red); ctx.rectangle(ex - gw, 0, gw, H); ctx.fill()
+    vgrad(ctx, ex, 0, W - ex, H, '#4A3828', '#2A1F16')                      # door face
+    setc(ctx, '#6B5440'); ctx.rectangle(ex, 0, 26, H); ctx.fill()           # edge
+    setc(ctx, '#8E959E'); rrect(ctx, ex + 4, 700, 18, 260, 6); ctx.fill()   # latch plate
+    if hand > 0:
+        ctx.save(); ctx.translate((1 - hand) * -260, 0)
+        skin = '#A7A6A2'
+        setc(ctx, '#1F5E3A'); rrect(ctx, ex - gw - 200, 860, gw + 220, 200, 50); ctx.fill()   # sleeve in the gap
+        setc(ctx, skin); rrect(ctx, ex - 60, 870, 120, 170, 40); ctx.fill()                  # back of hand on the edge
+        for k in range(4):                                                                   # fingers over the door face
+            y = 860 + k * 46
+            fl = 120 + 30 * math.sin(k * 1.7 + t * 9) * 0.3
+            setc(ctx, skin); rrect(ctx, ex + 10, y, fl, 38, 19); ctx.fill()
+            setc(ctx, '#6E6C68'); rrect(ctx, ex + fl - 18, y + 6, 22, 26, 8); ctx.fill()       # dark nails
+        setc(ctx, '#7D7B77', 0.7)
+        for k in range(3):
+            ctx.set_line_width(4); ctx.move_to(ex - 40 + k * 30, 900); ctx.line_to(ex - 30 + k * 30, 1010); ctx.stroke()   # veins
+        ctx.restore()
