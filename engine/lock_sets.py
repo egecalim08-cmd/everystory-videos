@@ -158,7 +158,14 @@ def phone_frame(ctx, t, shake=0.0):
     setc(ctx, '#0D0F14'); rrect(ctx, px - 16, py - 16, pw + 32, ph + 32, 92); ctx.fill()
     return px, py, pw, ph
 
-def phone_alert(ctx, t, appear=0.2, shake=0.0):
+ALERT_P1 = ('Civil Danger Warning',
+            ["Ridge County Sheriff: Violent", "individuals reported near", "Ridgeview High School.", "",
+             "Shelter in place. Lock doors.", "Do not approach anyone who", "appears confused or aggressive.", "",
+             "Updates: ridgecounty.gov/alerts"])
+
+def phone_alert(ctx, t, appear=0.2, shake=0.0, alert=None):
+    """alert = (title, body lines); default is Part 1's sheriff warning."""
+    title, body = alert or ALERT_P1
     px, py, pw, ph = phone_frame(ctx, t, shake)
     vgrad(ctx, px, py, pw, ph, '#1A1D26', '#0E1016')
     rrect(ctx, px, py, pw, ph, 78)
@@ -170,11 +177,8 @@ def phone_alert(ctx, t, appear=0.2, shake=0.0):
     setc(ctx, '#FF453A', a); poly(ctx, [(cx + 58, cy + 40), (cx + 82, cy + 80), (cx + 34, cy + 80)]); ctx.fill()
     setc(ctx, '#2A2D36', a); ctx.rectangle(cx + 55, cy + 52, 6, 16); ctx.fill(); ctx.rectangle(cx + 55, cy + 71, 6, 5); ctx.fill()
     setc(ctx, '#FF453A', a); ctx.set_font_size(30); ctx.move_to(cx + 100, cy + 76); ctx.show_text('EMERGENCY ALERT')
-    setc(ctx, '#FFFFFF', a); ctx.set_font_size(40); ctx.move_to(cx + 40, cy + 140); ctx.show_text('Civil Danger Warning')
+    setc(ctx, '#FFFFFF', a); ctx.set_font_size(40); ctx.move_to(cx + 40, cy + 140); ctx.show_text(title)
     ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-    body = ["Ridge County Sheriff: Violent", "individuals reported near", "Ridgeview High School.", "",
-            "Shelter in place. Lock doors.", "Do not approach anyone who", "appears confused or aggressive.", "",
-            "Updates: ridgecounty.gov/alerts"]
     ctx.set_font_size(42)
     for i, ln in enumerate(body):
         setc(ctx, '#E6E6E6' if 'Updates' not in ln else '#8FB8FF', a)
@@ -609,7 +613,7 @@ def rooftop(ctx, t, wind=1.0):
     setc(ctx, '#EDEFF0'); ctx.rectangle(820, 840, 160, 280); ctx.fill()          # open door, light inside
     setc(ctx, '#7C8790'); poly(ctx, [(820, 840), (760, 820), (760, 1140), (820, 1120)]); ctx.fill()
 
-def roof_edge_pov(ctx, t, lean=0.0):
+def roof_edge_pov(ctx, t, lean=0.0, look_up=0.0):
     """POV walking to the parapet and looking over: lean 0..1 tilts the view down to the parking lot."""
     off = lean * 900
     ctx.save(); ctx.translate(0, -off)
@@ -619,7 +623,7 @@ def roof_edge_pov(ctx, t, lean=0.0):
         x = k * 80; hh = 60 + (k * 37) % 90
         ctx.rectangle(x, 900 - hh, 70, hh + 20); ctx.fill()
     # ground far below (parking lot top), revealed as you lean
-    parking_lot(ctx, t, 0, 900, W, 1900, crowd=1.0, look_up=0.0)
+    parking_lot(ctx, t, 0, 900, W, 1900, crowd=1.0, look_up=look_up)
     ctx.restore()
     # parapet + your hands on it (foreground)
     py = lerp(1500, 1750, lean)
@@ -710,3 +714,200 @@ def faces_up(ctx, t, zoom=1.0, seed=9):
             glow(ctx, x + sway + ex * r, y + r * 0.05, r * 0.55, '#FFFFFF', 0.35)
             setc(ctx, '#F4F6F2'); ellipse(ctx, x + sway + ex * r, y + r * 0.05, r * 0.19, r * 0.2); ctx.fill()
         setc(ctx, '#3A1E1A'); ellipse(ctx, x + sway, y + r * 0.55, r * 0.17, r * 0.13); ctx.fill()
+
+
+# ---------------------------------------------------------------- Part 5 additions
+ALERT_QUARANTINE = ('Civil Emergency Message',
+                    ["Ridge County Sheriff: By order", "of the County Health Dept.,", "Ridgeview High School is",
+                     "under QUARANTINE.", "", "No entry or exit permitted.", "Do not approach the campus.",
+                     "Persons inside: stay in place.", "Updates: ridgecounty.gov/alerts"])
+
+def roof_door_out(ctx, t, open_=0.0, hit=0.0, alarm=0.0, eyes=0.0, sky=True):
+    """the stair hut seen from the roof: concrete wall, steel door that opens toward the camera, red strobe above.
+    open_ 0..1 swings the door out (dark stairwell inside, eyes>0 = white eyes in it); hit 0..1 = door bulges/jolts."""
+    if sky:
+        vgrad(ctx, 0, 0, W, 700, '#8FA3B5', '#C9D3DA')
+    # hut wall
+    vgrad(ctx, 0, 180, W, 1420, '#A5A7A3', '#8A8C88')
+    setc(ctx, '#000000', 0.06)
+    for k in range(14):                     # block courses
+        ctx.rectangle(0, 240 + k * 95, W, 4); ctx.fill()
+    setc(ctx, '#7C7E7A'); ctx.rectangle(0, 170, W, 30); ctx.fill()          # roof cap
+    # roof gravel floor
+    vgrad(ctx, 0, 1600, W, H - 1600, '#8C8C88', '#5E5E5A')
+    setc(ctx, '#000000', 0.25); ctx.rectangle(0, 1600, W, 14); ctx.fill()
+    # door frame + dark doorway
+    fx, fy, fw, fh = 250, 420, 580, 1180
+    setc(ctx, '#5B636B'); ctx.rectangle(fx - 26, fy - 26, fw + 52, fh + 26); ctx.fill()
+    setc(ctx, '#07080A'); ctx.rectangle(fx, fy, fw, fh); ctx.fill()
+    if eyes > 0:
+        for (ex, ey, s_) in ((420, 820, 1.0), (640, 760, 0.8), (520, 1040, 1.2), (330, 700, 0.7), (720, 980, 0.9)):
+            for dx in (-14, 14):
+                glow(ctx, ex + dx * s_, ey, 40 * s_, '#FFFFFF', 0.35 * eyes)
+                setc(ctx, '#F4F6F2', eyes); circle(ctx, ex + dx * s_, ey, 6 * s_); ctx.fill()
+    # door leaf: hinged on the left, swings toward camera (drawn wider + skewed as it opens)
+    o = ease(open_)
+    jx, jy = math.sin(t * 70) * 10 * hit, math.cos(t * 55) * 6 * hit
+    ctx.save(); ctx.translate(jx, jy)
+    if o < 0.02:
+        bulge = 18 * hit
+        vgrad(ctx, fx, fy, fw, fh, '#7C8790', '#59626A')
+        setc(ctx, '#FFFFFF', 0.12 * hit); ellipse(ctx, fx + fw / 2, fy + fh * 0.5, fw * 0.3 + bulge, fh * 0.25 + bulge); ctx.fill()
+        setc(ctx, '#C9CED6'); rrect(ctx, fx + fw - 90, fy + 600, 44, 120, 12); ctx.fill()       # pull handle
+        setc(ctx, '#4A525A'); ctx.set_line_width(6); ctx.rectangle(fx + 4, fy + 4, fw - 8, fh - 8); ctx.stroke()
+    else:
+        wx = fx + fw * (1 - o) - 240 * o            # free edge swings past the hinge, toward us
+        poly(ctx, [(fx, fy), (wx, fy - 120 * o), (wx, fy + fh + 120 * o), (fx, fy + fh)])
+        g = cairo.LinearGradient(fx, 0, wx, 0); g.add_color_stop_rgb(0, 0.42, 0.46, 0.50); g.add_color_stop_rgb(1, 0.30, 0.33, 0.37)
+        ctx.set_source(g); ctx.fill_preserve()
+        setc(ctx, '#3A4046'); ctx.set_line_width(6); ctx.stroke()
+    ctx.restore()
+    # red strobe above the door
+    on = alarm > 0 and (t * 4) % 1 < 0.5
+    setc(ctx, '#D9DDE1'); rrect(ctx, 490, 290, 100, 70, 10); ctx.fill()
+    glow(ctx, 540, 320, 520, '#FF2A2A', 0.75 * alarm if on else 0.0)
+    setc(ctx, '#FF3B3B' if on else '#6A0E0E'); ellipse(ctx, 540, 325, 34, 26); ctx.fill()
+
+def strobe_close(ctx, t, on=1.0):
+    """extreme close on the red roof alarm strobe; on 0..1 (flashing while 1, dead at 0)."""
+    vgrad(ctx, 0, -600, W, H + 1200, '#A4A6A2', '#666864')
+    setc(ctx, '#000000', 0.07)
+    for k in range(10):
+        ctx.rectangle(0, 120 + k * 200, W, 6); ctx.fill()
+    flash = on > 0.5 and (t * 4) % 1 < 0.5
+    cx, cy = W / 2, 820
+    setc(ctx, '#000000', 0.25); rrect(ctx, cx - 250 + 20, cy - 120 + 26, 500, 380, 40); ctx.fill()
+    setc(ctx, '#D9DDE1'); rrect(ctx, cx - 250, cy - 120, 500, 380, 40); ctx.fill()
+    setc(ctx, '#B9BEC3'); rrect(ctx, cx - 210, cy + 150, 420, 70, 20); ctx.fill()
+    if flash:
+        glow(ctx, cx, cy, 1100, '#FF2A2A', 0.8)
+    setc(ctx, '#FF3B3B' if flash else '#5A0C0C'); ctx.arc(cx, cy + 60, 190, math.pi, 2 * math.pi); ctx.close_path(); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.35 if flash else 0.08); ellipse(ctx, cx - 70, cy - 40, 50, 28); ctx.fill()
+    setc(ctx, '#000000', 0.25)
+    for k in range(5):
+        ctx.rectangle(cx - 180 + k * 80, cy - 120, 8, 180); ctx.fill()
+
+def door_crack(ctx, t, eye=1.0):
+    """extreme close on the hinge-side seam of the closed roof door: a sliver of dark with one white eye in it."""
+    vgrad(ctx, 0, 0, W, H, '#6F7880', '#4C545B')                       # door steel (left)
+    setc(ctx, '#5B636B'); ctx.rectangle(640, 0, W - 640, H); ctx.fill()  # frame (right)
+    setc(ctx, '#A5A7A3'); ctx.rectangle(820, 0, W - 820, H); ctx.fill()  # wall
+    setc(ctx, '#000000', 0.08)
+    for k in range(20):
+        ctx.rectangle(820, k * 95, W - 820, 4); ctx.fill()
+    # the seam
+    gx = 600; gw = 26 + 4 * math.sin(t * 2)
+    setc(ctx, '#030304'); ctx.rectangle(gx, 0, gw, H); ctx.fill()
+    if eye > 0:
+        ey = 860 + 6 * math.sin(t * 1.3)
+        glow(ctx, gx + gw / 2, ey, 120, '#FFFFFF', 0.35 * eye)
+        setc(ctx, '#F4F6F2', eye); ellipse(ctx, gx + gw / 2, ey, gw * 0.42, 22); ctx.fill()
+    # hinges
+    for hy in (300, 1500):
+        setc(ctx, '#8E959E'); rrect(ctx, gx - 20, hy, 60, 160, 10); ctx.fill()
+        setc(ctx, '#5A6068'); circle(ctx, gx + 10, hy + 80, 10); ctx.fill()
+
+def skylight_roof(ctx, t, open_=0.0, zoom_close=False):
+    """the library's lower roof seen from the main roof: a long ridged glass skylight. open_ lifts one pane."""
+    vgrad(ctx, 0, 0, W, 900, '#8FA3B5', '#D7DEE3')
+    setc(ctx, '#6E7B86')
+    for k in range(14):
+        x = k * 80; hh = 60 + (k * 37) % 90
+        ctx.rectangle(x, 860 - hh, 70, hh + 20); ctx.fill()
+    for x0, h in ((180, 340), (860, 260)):           # smoke on the horizon
+        for j in range(8):
+            yy = 860 - j * h / 8; xx = x0 + 18 * math.sin(j * 0.9 + t * 0.6) + j * 10
+            setc(ctx, '#4A4F55', 0.3 - j * 0.03); circle(ctx, xx, yy, 34 + j * 7); ctx.fill()
+    # lower library roof
+    vgrad(ctx, 0, 880, W, H - 880, '#7E7E7A', '#55554F')
+    setc(ctx, '#B9B7AF'); ctx.rectangle(0, 880, W, 18); ctx.fill()
+    # skylight: a ridge of glass panes in perspective
+    x0, x1, y0, y1 = 260, 820, 1020, 1520
+    setc(ctx, '#3F4A55'); poly(ctx, [(x0 - 40, y1 + 30), (x1 + 40, y1 + 30), (x1 + 10, y0 - 20), (x0 - 10, y0 - 20)]); ctx.fill()
+    n = 5
+    for k in range(n):
+        ya = lerp(y0, y1, k / n); yb = lerp(y0, y1, (k + 1) / n)
+        xa0 = lerp(x0, x0 - 30, k / n); xa1 = lerp(x1, x1 + 30, k / n)
+        xb0 = lerp(x0, x0 - 30, (k + 1) / n); xb1 = lerp(x1, x1 + 30, (k + 1) / n)
+        dx = ease(open_) * 470 if k == n - 1 else 0     # the pried pane is pushed aside
+        g = cairo.LinearGradient(0, ya, 0, yb)
+        g.add_color_stop_rgba(0, 0.70, 0.80, 0.88, 0.9); g.add_color_stop_rgba(1, 0.20, 0.26, 0.32, 0.95)
+        if dx > 0:        # the dark library below shows through the opening, a faint shelf top inside
+            setc(ctx, '#05070A'); poly(ctx, [(xa0, ya), (xa1, ya), (xb1, yb), (xb0, yb)]); ctx.fill()
+            setc(ctx, '#3A2A1E', 0.8); ctx.rectangle(lerp(xa0, xa1, 0.15), lerp(ya, yb, 0.55), (xa1 - xa0) * 0.55, 12); ctx.fill()
+            setc(ctx, '#000000', 0.35); poly(ctx, [(xa0 + dx + 14, ya + 18), (xa1 + dx + 14, ya + 18), (xb1 + dx + 14, yb + 18), (xb0 + dx + 14, yb + 18)]); ctx.fill()
+        poly(ctx, [(xa0 + dx, ya), (xa1 + dx, ya), (xb1 + dx, yb), (xb0 + dx, yb)])
+        ctx.set_source(g); ctx.fill_preserve(); setc(ctx, '#2A323A'); ctx.set_line_width(8); ctx.stroke()
+        setc(ctx, '#FFFFFF', 0.18); ctx.set_line_width(6)
+        ctx.move_to(lerp(xa0, xa1, 0.2) + dx, ya + 14); ctx.line_to(lerp(xa0, xa1, 0.45) + dx, yb - 14); ctx.stroke()
+    # ladder down from the parapet (front)
+    setc(ctx, '#C9C7BF')
+    for xx in (120, 200):
+        ctx.rectangle(xx, 880, 14, 520); ctx.fill()
+    for k in range(7):
+        ctx.rectangle(120, 920 + k * 70, 94, 10); ctx.fill()
+
+def library_dark(ctx, t, beam=1.0):
+    """inside the dark library: tall shelves receding, a shaft of daylight from the skylight, dust in it."""
+    vgrad(ctx, 0, 0, W, H, '#151A24', '#07090D')
+    vgrad(ctx, 0, 1380, W, H - 1380, '#1E1A17', '#0C0A09')     # carpet
+    cols = ['#6B2E2E', '#2F4F7A', '#3F6B4A', '#8C6A2E', '#4E3A6B', '#7A7A72']
+    for side in (-1, 1):
+        for k in range(4):                                      # shelves receding to the centre
+            f = k / 4
+            xo = lerp(0, 380, f) if side < 0 else lerp(W, W - 380, f)
+            w = lerp(260, 70, f); top = lerp(260, 820, f); bot = lerp(1700, 1320, f)
+            x = xo if side < 0 else xo - w
+            setc(ctx, _mix('#3A2A1E', '#07090D', 0.3 + 0.6 * f)); ctx.rectangle(x, top, w, bot - top); ctx.fill()
+            rows = 6
+            for r in range(rows):
+                yy = lerp(top, bot, (r + 0.15) / rows); hh = (bot - top) / rows * 0.7
+                bx = x + w * 0.06
+                j = 0
+                while bx < x + w * 0.94:
+                    bw = w * (0.05 + 0.03 * ((k * 7 + r * 3 + j * 5) % 4))
+                    setc(ctx, _mix(cols[(k + r + j) % len(cols)], '#07090D', 0.45 + 0.5 * f))
+                    ctx.rectangle(bx, yy + hh * (0.1 * (j % 3)), bw * 0.9, hh * (1 - 0.1 * (j % 3))); ctx.fill()
+                    bx += bw; j += 1
+                setc(ctx, _mix('#2A1E15', '#07090D', 0.4 + 0.5 * f)); ctx.rectangle(x, yy + hh, w, 10 * (1 - f) + 2); ctx.fill()
+    # the daylight shaft from the skylight above
+    if beam > 0:
+        g = cairo.LinearGradient(0, 0, 0, 1700)
+        g.add_color_stop_rgba(0, 0.85, 0.92, 1.0, 0.35 * beam); g.add_color_stop_rgba(1, 0.85, 0.92, 1.0, 0.0)
+        poly(ctx, [(430, 0), (650, 0), (760, 1700), (330, 1700)]); ctx.set_source(g); ctx.fill()
+        setc(ctx, '#DDE8F5', 0.12 * beam); ellipse(ctx, 545, 1640, 260, 50); ctx.fill()
+
+def library_desk(ctx, t, led=0.0, red=0.0, talk=0.0):
+    """library front desk in the dark, 'QUIET PLEASE' sign, a wall PA speaker above it; led 0..1 = speaker on,
+    talk 0..1 = sound rings + grille vibration."""
+    vgrad(ctx, 0, -800, W, H + 800, '#1A202B', '#0A0C11')
+    setc(ctx, '#232A36'); ctx.rectangle(0, 1250, W, H - 1250); ctx.fill()
+    # wall board + sign
+    setc(ctx, '#2C3440'); rrect(ctx, 170, 640, 740, 230, 16); ctx.fill()
+    text_c(ctx, 'QUIET PLEASE', 540, 790, 84, '#C9D2DC', True, 0.75)
+    # desk
+    vgrad(ctx, 60, 1180, 960, 420, '#4A3527', '#2A1E16')
+    setc(ctx, '#5E4433'); ctx.rectangle(40, 1150, 1000, 50); ctx.fill()
+    setc(ctx, '#1A1F27'); rrect(ctx, 700, 1010, 230, 150, 10); ctx.fill()        # monitor
+    setc(ctx, '#0A0C10'); ctx.rectangle(712, 1022, 206, 118); ctx.fill()
+    setc(ctx, '#1A1F27'); ctx.rectangle(800, 1160, 30, 0); ctx.fill()
+    for k in range(5):                                                            # returned-books pile
+        setc(ctx, ['#6B2E2E', '#2F4F7A', '#3F6B4A', '#8C6A2E', '#4E3A6B'][k]); ctx.rectangle(180 + k * 6, 1150 - (k + 1) * 34, 230 - k * 12, 30); ctx.fill()
+    # PA speaker (round grille) high on the wall
+    cx, cy = 540, 360
+    setc(ctx, '#000000', 0.3); circle(ctx, cx + 10, cy + 14, 150); ctx.fill()
+    setc(ctx, '#C9CED3'); circle(ctx, cx, cy, 150); ctx.fill()
+    setc(ctx, '#9AA1A8'); circle(ctx, cx, cy, 120); ctx.fill()
+    setc(ctx, '#3D434B')
+    vib = talk * math.sin(t * 90) * 2
+    for r in range(4):
+        ctx.set_line_width(10); ctx.arc(cx + vib, cy, 25 + r * 26, 0, 2 * math.pi); ctx.stroke()
+    if talk > 0:
+        for r in range(3):
+            ph = (t * 1.6 + r / 3) % 1
+            ctx.set_line_width(8 * (1 - ph)); setc(ctx, '#FFD9D4', 0.6 * (1 - ph) * talk)
+            ctx.arc(cx, cy, 175 + ph * 160, 0, 2 * math.pi); ctx.stroke()
+    glow(ctx, cx + 120, cy + 120, 90, '#FF3B30', 0.6 * led)
+    setc(ctx, '#FF3B30' if led > 0.5 else '#3A0E0C'); circle(ctx, cx + 120, cy + 120, 12); ctx.fill()
+    if red > 0:
+        setc(ctx, '#FF1E1E', 0.15 * red); ctx.rectangle(0, 0, W, H); ctx.fill()
