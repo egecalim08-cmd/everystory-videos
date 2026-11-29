@@ -185,7 +185,8 @@ def phone_alert(ctx, t, appear=0.2, shake=0.0):
     hands(ctx, px, py, pw, ph)
 
 def phone_chat(ctx, t, contact, msgs, shake=0.0, sender=None):
-    """msgs: list of (appear_time, text, mine, typing_before); sender = name shown above incoming bubbles (group chat)"""
+    """msgs: list of (appear_time, text, mine, typing_before[, sender]); sender = name shown above incoming bubbles
+    (group chat; a 5th tuple item overrides it per message). text may be a cairo.ImageSurface -> photo bubble."""
     px, py, pw, ph = phone_frame(ctx, t, shake)
     setc(ctx, '#000000'); rrect(ctx, px, py, pw, ph, 78); ctx.fill()
     # header
@@ -197,7 +198,9 @@ def phone_chat(ctx, t, contact, msgs, shake=0.0, sender=None):
     setc(ctx, '#FFFFFF'); ctx.move_to(px + pw / 2 - ext.x_advance / 2, py + 235); ctx.show_text(contact)
     y = py + 340
     ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL); ctx.set_font_size(58)
-    for (ap, text, mine, typing) in msgs:
+    for m_ in msgs:
+        ap, text, mine, typing = m_[:4]
+        snd = m_[4] if len(m_) > 4 else sender
         if typing and ap - 0.9 <= t < ap:
             setc(ctx, '#2C2C2E'); rrect(ctx, px + 50, y, 200, 120, 60); ctx.fill()
             for k in range(3):
@@ -207,6 +210,18 @@ def phone_chat(ctx, t, contact, msgs, shake=0.0, sender=None):
         if t < ap:
             break
         a = ease_out(prog(t, ap, ap + 0.2))
+        if isinstance(text, cairo.ImageSurface):
+            bw = pw - 180; sc = bw / text.get_width(); bh = text.get_height() * sc
+            bx = px + 50
+            if snd:
+                ctx.save(); ctx.set_font_size(30); setc(ctx, '#8E8E93', a); ctx.move_to(bx + 30, y + 6); ctx.show_text(snd); ctx.restore()
+                y += 30
+            ctx.save(); rrect(ctx, bx, y, bw, bh, 40); ctx.clip()
+            ctx.translate(bx, y); ctx.scale(sc, sc); ctx.set_source_surface(text, 0, 0); ctx.paint_with_alpha(a)
+            ctx.restore()
+            setc(ctx, '#3A3A3C', a); ctx.set_line_width(4); rrect(ctx, bx, y, bw, bh, 40); ctx.stroke()
+            y += bh + 35
+            continue
         max_tw = pw - 200                      # text must stay well inside the phone
         words, lines, cur = text.split(), [], ''
         for w_ in words:
@@ -221,8 +236,8 @@ def phone_chat(ctx, t, contact, msgs, shake=0.0, sender=None):
         bw = tw + 80
         bh = 58 + 72 * len(lines)
         bx = px + pw - 50 - bw if mine else px + 50
-        if sender and not mine:
-            ctx.save(); ctx.set_font_size(30); setc(ctx, '#8E8E93', a); ctx.move_to(bx + 30, y + 6); ctx.show_text(sender); ctx.restore()
+        if snd and not mine:
+            ctx.save(); ctx.set_font_size(30); setc(ctx, '#8E8E93', a); ctx.move_to(bx + 30, y + 6); ctx.show_text(snd); ctx.restore()
             y += 30
         setc(ctx, '#0A84FF' if mine else '#2C2C2E', a); rrect(ctx, bx, y, bw, bh, 60); ctx.fill()
         setc(ctx, '#FFFFFF', a)
@@ -276,3 +291,167 @@ def door_edge_close(ctx, t, gap=0.25, hand=1.0, red=0.6):
         for k in range(3):
             ctx.set_line_width(4); ctx.move_to(ex - 40 + k * 30, 900); ctx.line_to(ex - 30 + k * 30, 1010); ctx.stroke()   # veins
         ctx.restore()
+
+
+# ---------------------------------------------------------------- Part 3 additions
+LOOKS['dawson_inf'] = dict(skin='#A9A7A2', hair='#8E8E8E', hairstyle='short', jacket='#5C626B', jacket_dark='#4A4F57',
+                           pants='#4A4F57', shoes='#1E1E1E', pack=None, hood=False, knocker=True)
+
+def lcd_text(ctx, text, x, y, size, col='#1E2A22'):
+    ctx.save()
+    ctx.select_font_face('DejaVu Sans Mono', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(size)
+    ext = ctx.text_extents(text)
+    setc(ctx, col); ctx.move_to(x - ext.x_advance / 2, y); ctx.show_text(text)
+    ctx.restore()
+
+def lab_timer(ctx, cx, cy, s, secs, led=0.0, press=0.0):
+    """white digital lab timer (front), centred at cx, cy. secs -> MM:SS on the LCD."""
+    w, h = 420 * s, 300 * s
+    setc(ctx, '#000000', 0.35); rrect(ctx, cx - w / 2 + 14 * s, cy - h / 2 + 18 * s, w, h, 40 * s); ctx.fill()
+    vgrad(ctx, cx - w / 2, cy - h / 2, w, h, '#F2F2EE', '#C9CBC6')
+    rrect(ctx, cx - w / 2, cy - h / 2, w, h, 40 * s); ctx.set_source_rgba(0, 0, 0, 0); ctx.fill()
+    setc(ctx, '#E9EAE5'); rrect(ctx, cx - w / 2, cy - h / 2, w, h, 40 * s); ctx.fill()
+    setc(ctx, '#B8BBB4'); ctx.set_line_width(5 * s); rrect(ctx, cx - w / 2, cy - h / 2, w, h, 40 * s); ctx.stroke()
+    # LCD
+    setc(ctx, '#9FB59A'); rrect(ctx, cx - 170 * s, cy - 115 * s, 340 * s, 130 * s, 14 * s); ctx.fill()
+    setc(ctx, '#000000', 0.12); rrect(ctx, cx - 170 * s, cy - 115 * s, 340 * s, 16 * s, 8 * s); ctx.fill()
+    secs = max(0, int(math.ceil(secs)))
+    lcd_text(ctx, f'{secs // 60:02d}:{secs % 60:02d}', cx, cy - 10 * s, 96 * s)
+    # buttons
+    for k, lab in enumerate(('MIN', 'SEC', 'START')):
+        bx = cx - 130 * s + k * 130 * s
+        dn = press if k == 2 else 0
+        setc(ctx, '#5A6068'); rrect(ctx, bx - 52 * s, cy + 52 * s + 6 * s * dn, 104 * s, 54 * s, 14 * s); ctx.fill()
+        ctx.save(); ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(24 * s)
+        ext = ctx.text_extents(lab); setc(ctx, '#FFFFFF'); ctx.move_to(bx - ext.x_advance / 2, cy + 88 * s + 6 * s * dn); ctx.show_text(lab)
+        ctx.restore()
+    # red LED
+    glow(ctx, cx + 175 * s, cy - 125 * s, 70 * s, '#FF2A2A', 0.7 * led)
+    setc(ctx, '#7A1010' if led < 0.5 else '#FF4A4A'); circle(ctx, cx + 175 * s, cy - 125 * s, 11 * s); ctx.fill()
+
+def lab_bench_close(ctx, t):
+    """dark lab bench top, close (for prop shots)"""
+    vgrad(ctx, 0, 0, W, H, '#0B111C', '#05070C')
+    vgrad(ctx, 0, 1080, W, H - 1080, '#23262C', '#121418')
+    setc(ctx, '#33363D'); ctx.rectangle(0, 1070, W, 14); ctx.fill()
+    # flask + rack silhouettes in the back
+    setc(ctx, '#9FE3C9', 0.25); poly(ctx, [(120, 1070), (220, 1070), (190, 880), (150, 880)]); ctx.fill()
+    setc(ctx, '#9FE3C9', 0.18); poly(ctx, [(860, 1070), (980, 1070), (940, 840), (900, 840)]); ctx.fill()
+    for k in range(7):
+        y = 160 + k * 120
+        setc(ctx, '#9FB8D8', 0.06); poly(ctx, [(0, y), (W, y - 60), (W, y - 20), (0, y + 40)]); ctx.fill()
+
+def door_bottom(ctx, t, slide=0.0, red=0.6, timer_led=0.0, secs=60):
+    """floor-level view of the bottom of the classroom door; a lab timer slides out through the gap (slide 0..1)."""
+    vgrad(ctx, 0, 0, W, H, '#1F170F', '#120D08')                  # door face fills the frame
+    setc(ctx, '#2A2017'); ctx.rectangle(120, 0, 840, 1180); ctx.fill()
+    setc(ctx, '#3A2C1F'); ctx.set_line_width(10); ctx.rectangle(180, 80, 720, 1000); ctx.stroke()
+    gy = 1200                                                       # gap under the door
+    vgrad(ctx, 0, gy, W, 60, '#D6E0EA', '#8E9AA6')
+    setc(ctx, '#FF1E1E', 0.25 * red); ctx.rectangle(0, gy, W, 60); ctx.fill()
+    glow(ctx, W / 2, gy + 30, 700, '#C9D8EE', 0.18)
+    # floor inside (dark, perspective tiles) with light spill
+    vgrad(ctx, 0, gy + 60, W, H - gy - 60, '#2A2620', '#0C0B09')
+    g = cairo.LinearGradient(0, gy + 60, 0, gy + 500)
+    g.add_color_stop_rgba(0, 0.75, 0.8, 0.9, 0.35); g.add_color_stop_rgba(1, 0.75, 0.8, 0.9, 0)
+    ctx.rectangle(0, gy + 60, W, 440); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#000000', 0.35)
+    for i in range(1, 7):
+        y = gy + 60 + (i / 7) ** 1.6 * (H - gy - 60); ctx.rectangle(0, y, W, 4); ctx.fill()
+    # the timer lying flat, sliding toward the gap (gets smaller + disappears under the door)
+    if slide < 1.0:
+        sc = lerp(0.95, 0.32, ease(slide)); y = lerp(1700, gy + 40, ease(slide))
+        ctx.save(); ctx.rectangle(0, gy + 8 if slide > 0.75 else 0, W, H); ctx.clip()
+        ctx.translate(W / 2, y); ctx.scale(1, 0.42); lab_timer(ctx, 0, 0, sc, secs, led=timer_led)
+        ctx.restore()
+    # motion streaks
+    if 0.05 < slide < 0.9:
+        setc(ctx, '#FFFFFF', 0.12)
+        for k in range(6):
+            x = 330 + k * 85; ctx.rectangle(x, lerp(1750, gy + 60, ease(slide)) + 60, 6, 220); ctx.fill()
+
+def hall_timer(ctx, t, x=540, y=1150, s=0.18, beeping=True):
+    """the lab timer lying on the hallway floor, its LED blinking while it beeps"""
+    led = 1.0 if (beeping and (t * 2) % 1 < 0.45) else 0.0
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.45)
+    lab_timer(ctx, 0, 0, s, 0, led=led)
+    ctx.restore()
+    if led:
+        glow(ctx, x, y, 160 * s / 0.18, '#FF2A2A', 0.35)
+
+def stairwell(ctx, t, door=0.0, red=0.5):
+    """concrete stairwell, roof-access door on the left (door: 0 closed .. 1 open to the red hallway), stairs going up right."""
+    vgrad(ctx, 0, 0, W, H, '#3A3E44', '#24272C')
+    setc(ctx, '#2E3137')
+    for k in range(9):                                             # cinder-block lines
+        ctx.rectangle(0, 120 + k * 150, W, 4); ctx.fill()
+    # stairs going up to the right
+    for k in range(9):
+        x0 = 560 + k * 70; y0 = 1500 - k * 95
+        setc(ctx, '#4E535B'); ctx.rectangle(x0, y0, W - x0, 22); ctx.fill()
+        setc(ctx, '#33373D'); ctx.rectangle(x0, y0 + 22, W - x0, 73); ctx.fill()
+        setc(ctx, '#D9B23A', 0.8); ctx.rectangle(x0, y0, 70, 8); ctx.fill()   # yellow nosing
+    setc(ctx, '#8E959E'); ctx.set_line_width(14)
+    ctx.move_to(560, 1300); ctx.line_to(W + 40, 1300 - 640 * 95 / 70 * 0.6); ctx.stroke()  # handrail
+    # floor landing
+    vgrad(ctx, 0, 1500, W, H - 1500, '#3B3F45', '#1A1C20')
+    # the door we came through
+    setc(ctx, '#55606A'); ctx.rectangle(90, 520, 400, 1000); ctx.fill()
+    if door > 0:
+        vgrad(ctx, 110, 540, 360, 980, '#C9D4E0', '#7F8A96')
+        setc(ctx, '#FF1E1E', 0.3 * red); ctx.rectangle(110, 540, 360, 980); ctx.fill()
+    dw = 360 * (1 - 0.85 * door)
+    vgrad(ctx, 110, 540, dw, 980, '#6E7A84', '#4F5961')
+    setc(ctx, '#C9CED6'); rrect(ctx, 110 + dw * 0.12, 1040, dw * 0.76, 34, 10); ctx.fill()        # push bar
+    # sign above the door
+    setc(ctx, '#0F5132'); rrect(ctx, 150, 390, 280, 100, 10); ctx.fill()
+    ctx.save(); ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(34); setc(ctx, '#FFFFFF'); ctx.move_to(172, 437); ctx.show_text('ROOF ACCESS')
+    ctx.set_font_size(18); ctx.move_to(176, 470); ctx.show_text('AUTHORIZED PERSONNEL ONLY')
+    ctx.restore()
+    # emergency light (two lamps)
+    setc(ctx, '#D9DDE1'); rrect(ctx, 640, 170, 180, 60, 10); ctx.fill()
+    for xx in (665, 795):
+        glow(ctx, xx, 200, 260, '#FFF1C2', 0.35)
+        setc(ctx, '#FFF6D8'); circle(ctx, xx, 200, 20); ctx.fill()
+
+_GYM = {}
+def gym_photo_surface(w=1000, h=1250):
+    """a flash photo of the dark gym: students standing in rows, all facing the camera, white eyes. Cached."""
+    if (w, h) in _GYM:
+        return _GYM[(w, h)]
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h); c = cairo.Context(s)
+    c.scale(w / W, h / (W * 1.25))
+    HH = W * 1.25
+    vgrad(c, 0, 0, W, HH, '#05070B', '#0C0F15')
+    # back wall + bleachers + hoop, barely visible
+    setc(c, '#11151C'); c.rectangle(0, 200, W, 420); c.fill()
+    for k in range(5):
+        setc(c, '#171B23'); c.rectangle(0, 300 + k * 60, W, 30); c.fill()
+    setc(c, '#2A2F38'); c.rectangle(440, 120, 200, 130); c.fill()
+    setc(c, '#6E2A1A'); c.set_line_width(8); c.move_to(490, 270); c.line_to(590, 270); c.stroke()
+    # wooden floor, flash falloff
+    vgrad(c, 0, 620, W, HH - 620, '#2E2416', '#6B5432')
+    setc(c, '#E0A040', 0.25); c.set_line_width(6); c.move_to(0, 900); c.curve_to(300, 860, 780, 860, W, 900); c.stroke()
+    # rows of students (back -> front)
+    rng = [STUDENTS[(i * 3) % 5] for i in range(30)]
+    rows = [(640, 0.34, 9), (760, 0.44, 7), (900, 0.56, 6), (1080, 0.72, 5)]
+    n = 0
+    for ri, (fy, sc, cnt) in enumerate(rows):
+        for k in range(cnt):
+            x = (k + 0.5) / cnt * W + (ri % 2) * 18 - 9
+            if ri == 3 and k == 2:
+                look = LOOKS['dawson_inf']
+            else:
+                look = dict(rng[n % len(rng)], skin='#A9A7A2', knocker=True, pack=None); n += 1
+            p = default_pose(); p.update(tilt=0.06 * math.sin(k * 2.3 + ri), arm_f=0.05, arm_b=0.05)
+            draw_character(c, x, fy + 160 * sc, sc, look, p, facing=0)
+        # flash falloff: rows further back darker
+        setc(c, '#05070B', 0.55 - ri * 0.15); c.rectangle(0, 0, W, fy + 170 * sc); c.fill()
+    # flash hot-spot + grain
+    glow(c, W / 2, HH * 0.78, 700, '#FFF4DD', 0.10)
+    g = cairo.RadialGradient(W / 2, HH / 2, HH * 0.3, W / 2, HH / 2, HH * 0.75)
+    g.add_color_stop_rgba(0, 0, 0, 0, 0); g.add_color_stop_rgba(1, 0, 0, 0, 0.8)
+    c.rectangle(0, 0, W, HH); c.set_source(g); c.fill()
+    _GYM[(w, h)] = s
+    return s
