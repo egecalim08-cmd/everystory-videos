@@ -877,9 +877,10 @@ def library_dark(ctx, t, beam=1.0):
         poly(ctx, [(430, 0), (650, 0), (760, 1700), (330, 1700)]); ctx.set_source(g); ctx.fill()
         setc(ctx, '#DDE8F5', 0.12 * beam); ellipse(ctx, 545, 1640, 260, 50); ctx.fill()
 
-def library_desk(ctx, t, led=0.0, red=0.0, talk=0.0):
+def library_desk(ctx, t, led=0.0, red=0.0, talk=0.0, ripped=0.0, listen=0.0, phone=0.0):
     """library front desk in the dark, 'QUIET PLEASE' sign, a wall PA speaker above it; led 0..1 = speaker on,
-    talk 0..1 = sound rings + grille vibration."""
+    talk 0..1 = sound rings + grille vibration. Part 6: ripped 0..1 pulls the speaker off the wall (hole + wires),
+    listen 0..1 = rings flowing INTO the grille, phone 0..1 = the desk phone's screen/ring light glows."""
     vgrad(ctx, 0, -800, W, H + 800, '#1A202B', '#0A0C11')
     setc(ctx, '#232A36'); ctx.rectangle(0, 1250, W, H - 1250); ctx.fill()
     # wall board + sign
@@ -890,24 +891,236 @@ def library_desk(ctx, t, led=0.0, red=0.0, talk=0.0):
     setc(ctx, '#5E4433'); ctx.rectangle(40, 1150, 1000, 50); ctx.fill()
     setc(ctx, '#1A1F27'); rrect(ctx, 700, 1010, 230, 150, 10); ctx.fill()        # monitor
     setc(ctx, '#0A0C10'); ctx.rectangle(712, 1022, 206, 118); ctx.fill()
-    setc(ctx, '#1A1F27'); ctx.rectangle(800, 1160, 30, 0); ctx.fill()
     for k in range(5):                                                            # returned-books pile
         setc(ctx, ['#6B2E2E', '#2F4F7A', '#3F6B4A', '#8C6A2E', '#4E3A6B'][k]); ctx.rectangle(180 + k * 6, 1150 - (k + 1) * 34, 230 - k * 12, 30); ctx.fill()
+    # desk phone (small, between the books and the monitor)
+    setc(ctx, '#15181E'); poly(ctx, [(470, 1150), (640, 1150), (625, 1090), (485, 1090)]); ctx.fill()
+    setc(ctx, '#0F1115'); rrect(ctx, 470, 1070, 70, 30, 12); ctx.fill()
+    setc(ctx, '#2B3A2E' if phone < 0.5 else '#9FD3A8'); ctx.rectangle(560, 1100, 52, 22); ctx.fill()
+    if phone > 0:
+        glow(ctx, 586, 1110, 160, '#9FD3A8', 0.35 * phone)
+        on = (t * 2.5) % 1 < 0.5
+        glow(ctx, 625, 1095, 60, '#FF3B30', 0.7 * phone if on else 0.0)
+        setc(ctx, '#FF3B30' if on else '#3A0E0C'); circle(ctx, 625, 1095, 6); ctx.fill()
     # PA speaker (round grille) high on the wall
     cx, cy = 540, 360
-    setc(ctx, '#000000', 0.3); circle(ctx, cx + 10, cy + 14, 150); ctx.fill()
-    setc(ctx, '#C9CED3'); circle(ctx, cx, cy, 150); ctx.fill()
-    setc(ctx, '#9AA1A8'); circle(ctx, cx, cy, 120); ctx.fill()
+    r_ = ease(ripped)
+    if r_ > 0:                      # the hole it leaves + wires
+        setc(ctx, '#050608'); circle(ctx, cx, cy, 128); ctx.fill()
+        setc(ctx, '#3A3F46'); ctx.set_line_width(6); circle(ctx, cx, cy, 128); ctx.stroke()
+    sx, sy, rot = cx + 130 * r_, cy + 330 * r_, 0.9 * r_
+    if r_ > 0:
+        for k, col in enumerate(('#C23A2B', '#E0E0E0', '#2F6FBF')):
+            ctx.set_line_width(7); setc(ctx, col)
+            ctx.move_to(cx - 20 + k * 20, cy + 10)
+            ctx.curve_to(cx - 20 + k * 20, cy + 160 * r_, sx - 30 + k * 18, sy - 200 * r_, sx - 30 + k * 18, sy - 40); ctx.stroke()
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(rot)
+    setc(ctx, '#000000', 0.3); circle(ctx, 10, 14, 150); ctx.fill()
+    setc(ctx, '#C9CED3'); circle(ctx, 0, 0, 150); ctx.fill()
+    setc(ctx, '#9AA1A8'); circle(ctx, 0, 0, 120); ctx.fill()
     setc(ctx, '#3D434B')
     vib = talk * math.sin(t * 90) * 2
     for r in range(4):
-        ctx.set_line_width(10); ctx.arc(cx + vib, cy, 25 + r * 26, 0, 2 * math.pi); ctx.stroke()
+        ctx.set_line_width(10); ctx.arc(vib, 0, 25 + r * 26, 0, 2 * math.pi); ctx.stroke()
+    glow(ctx, 120, 120, 90, '#FF3B30', 0.6 * led)
+    setc(ctx, '#FF3B30' if led > 0.5 else '#3A0E0C'); circle(ctx, 120, 120, 12); ctx.fill()
+    ctx.restore()
     if talk > 0:
         for r in range(3):
             ph = (t * 1.6 + r / 3) % 1
             ctx.set_line_width(8 * (1 - ph)); setc(ctx, '#FFD9D4', 0.6 * (1 - ph) * talk)
             ctx.arc(cx, cy, 175 + ph * 160, 0, 2 * math.pi); ctx.stroke()
-    glow(ctx, cx + 120, cy + 120, 90, '#FF3B30', 0.6 * led)
-    setc(ctx, '#FF3B30' if led > 0.5 else '#3A0E0C'); circle(ctx, cx + 120, cy + 120, 12); ctx.fill()
+    if listen > 0:                  # sound being pulled into the grille
+        for r in range(3):
+            ph = 1 - (t * 0.9 + r / 3) % 1
+            ctx.set_line_width(6 * ph + 1); setc(ctx, '#BFD6FF', 0.5 * ph * listen)
+            ctx.arc(cx, cy, 165 + ph * 420, 0, 2 * math.pi); ctx.stroke()
     if red > 0:
         setc(ctx, '#FF1E1E', 0.15 * red); ctx.rectangle(0, 0, W, H); ctx.fill()
+
+
+# ---------------------------------------------------------------- Part 6 additions
+def library_board(ctx, t, text='', written=0.0, underline=0.0):
+    """dark library wall with a small whiteboard on an easel stand; `text` appears letter by letter (written 0..1)
+    in marker handwriting, then an underline (0..1)."""
+    vgrad(ctx, 0, 0, W, H, '#161B25', '#090B10')
+    vgrad(ctx, 0, 1420, W, H - 1420, '#1E1A17', '#0C0A09')
+    # shelves behind, dim
+    for x0 in (0, 820):
+        setc(ctx, '#1F1812'); ctx.rectangle(x0, 200, 260, 1220); ctx.fill()
+        for r in range(7):
+            yy = 260 + r * 170
+            j = 0; bx = x0 + 12
+            while bx < x0 + 248:
+                bw = 22 + (r * 7 + j * 5) % 20
+                setc(ctx, _mix(['#6B2E2E', '#2F4F7A', '#3F6B4A', '#8C6A2E'][(r + j) % 4], '#090B10', 0.7))
+                ctx.rectangle(bx, yy, bw - 4, 120 - (j % 3) * 10); ctx.fill(); bx += bw; j += 1
+    # easel legs
+    setc(ctx, '#3A3F46'); ctx.set_line_width(16)
+    for (a, b) in (((300, 1180), (240, 1560)), ((780, 1180), (840, 1560)), ((540, 1180), (540, 1520))):
+        ctx.move_to(*a); ctx.line_to(*b); ctx.stroke()
+    # board
+    bx, by, bw, bh = 200, 560, 680, 640
+    setc(ctx, '#000000', 0.35); rrect(ctx, bx + 16, by + 20, bw, bh, 14); ctx.fill()
+    setc(ctx, '#8E959E'); rrect(ctx, bx - 14, by - 14, bw + 28, bh + 28, 14); ctx.fill()
+    vgrad(ctx, bx, by, bw, bh, '#D9DEE3', '#AEB6BE')
+    setc(ctx, '#FFFFFF', 0.25); poly(ctx, [(bx + 60, by), (bx + 200, by), (bx + 40, by + bh), (bx, by + bh), (bx, by + 120)]); ctx.fill()
+    setc(ctx, '#5A6068'); ctx.rectangle(bx, by + bh, bw, 18); ctx.fill()        # tray
+    # handwriting
+    if text and written > 0:
+        lines = text.split('\n')
+        total = sum(len(l) for l in lines)
+        n = int(total * clamp(written))
+        ctx.save(); ctx.select_font_face('Patrick Hand'); ctx.set_font_size(96)
+        setc(ctx, '#1D3E8C')
+        y = by + 170
+        last = (bx + 60, y)
+        for l in lines:
+            k = min(len(l), n); n -= k
+            ctx.move_to(bx + 50, y); ctx.show_text(l[:k])
+            if k:
+                last = (bx + 50 + ctx.text_extents(l[:k]).x_advance, y)
+            y += 130
+        if underline > 0:
+            ctx.set_line_width(12); ctx.move_to(bx + 50, y - 95); ctx.line_to(bx + 50 + (bw - 140) * ease(underline), y - 105); ctx.stroke()
+        ctx.restore()
+        return last
+    return None
+
+def marker_hand(ctx, x, y, s=1.0):
+    """a hand holding a blue marker, the tip at (x, y)"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    setc(ctx, '#1D3E8C'); poly(ctx, [(-4, 0), (4, 0), (30, 40), (14, 50)]); ctx.fill()
+    setc(ctx, '#EDEDED'); rrect(ctx, 14, 30, 34, 150, 10); ctx.fill()
+    ctx.save(); ctx.rotate(-0.5); ctx.restore()
+    setc(ctx, '#B9835C'); ellipse(ctx, 50, 130, 70, 55); ctx.fill()
+    setc(ctx, '#A0704E'); ellipse(ctx, 30, 105, 26, 18); ctx.fill()
+    setc(ctx, '#8FB3D9'); rrect(ctx, 50, 150, 150, 120, 40); ctx.fill()           # rolled sleeve
+    ctx.restore()
+
+def pa_console(ctx, t, lit=('LIBRARY',), listen=1.0, hand=0.0):
+    """the main office's PA console, close: a row of room buttons, TALK / LISTEN keys, a gooseneck mic.
+    lit = room labels whose buttons glow; hand 0..1 = a gray infected hand resting on the console."""
+    vgrad(ctx, 0, 0, W, H, '#10141B', '#06070A')
+    # desk surface
+    vgrad(ctx, 0, 1180, W, H - 1180, '#2E2A26', '#141210')
+    # console body (slanted panel)
+    setc(ctx, '#000000', 0.4); poly(ctx, [(70, 1560), (1010, 1560), (960, 1000), (120, 1000)]); ctx.fill()
+    vgrad(ctx, 100, 980, 880, 560, '#C9CCC6', '#8E918B')
+    poly(ctx, [(60, 1540), (1020, 1540), (960, 980), (120, 980)]); ctx.set_source_rgba(0, 0, 0, 0); ctx.fill()
+    g = cairo.LinearGradient(0, 980, 0, 1540); g.add_color_stop_rgb(0, 0.79, 0.80, 0.78); g.add_color_stop_rgb(1, 0.52, 0.53, 0.51)
+    poly(ctx, [(60, 1540), (1020, 1540), (960, 980), (120, 980)]); ctx.set_source(g); ctx.fill()
+    text_c(ctx, 'RIDGEVIEW H.S.  -  PUBLIC ADDRESS', 540, 1030, 28, '#3A3F46', True)
+    rooms = ['101', '102', '104', '108', '112', '201', '204', '208', '210', '214', 'GYM', 'CAFE', 'LIBRARY', 'ALL CALL']
+    for i, rm in enumerate(rooms):
+        col, row = i % 5, i // 5
+        x = 190 + col * 175 + row * -12; y = 1080 + row * 115
+        on = rm in lit
+        if on:
+            glow(ctx, x + 60, y + 35, 120, '#FF3B30', 0.45 * (0.7 + 0.3 * math.sin(t * 6)))
+        setc(ctx, '#FF4A3D' if on else '#3A3F46'); rrect(ctx, x, y, 120, 70, 12); ctx.fill()
+        text_c(ctx, rm, x + 60, y + 46, 26 if len(rm) < 6 else 20, '#FFFFFF' if on else '#B9BEC3', True)
+    # TALK / LISTEN keys
+    for k, (lab, on) in enumerate((('TALK', False), ('LISTEN', listen > 0.5))):
+        x = 330 + k * 260; y = 1420
+        if on:
+            glow(ctx, x + 100, y + 40, 160, '#3BFF6B', 0.4)
+        setc(ctx, '#2FD25A' if on else '#2A2F36'); rrect(ctx, x, y, 200, 80, 14); ctx.fill()
+        text_c(ctx, lab, x + 100, y + 54, 34, '#08140C' if on else '#9AA1A8', True)
+    # gooseneck mic
+    setc(ctx, '#1A1C20'); ctx.set_line_width(26)
+    ctx.move_to(880, 1000); ctx.curve_to(900, 760, 760, 640, 620, 640); ctx.stroke()
+    setc(ctx, '#2A2D33'); rrect(ctx, 520, 600, 140, 80, 34); ctx.fill()
+    setc(ctx, '#0E0F12'); rrect(ctx, 820, 980, 130, 50, 14); ctx.fill()
+    if hand > 0:
+        ctx.save(); ctx.translate(0, (1 - ease(hand)) * 260)
+        skin = '#A7A6A2'
+        setc(ctx, '#5C626B'); rrect(ctx, -60, 1330, 360, 200, 70); ctx.fill()          # gray suit sleeve
+        setc(ctx, '#E9E6DE'); rrect(ctx, 250, 1340, 40, 170, 14); ctx.fill()           # shirt cuff
+        setc(ctx, skin); ellipse(ctx, 360, 1420, 110, 80); ctx.fill()
+        for k in range(4):
+            fy = 1365 + k * 38
+            setc(ctx, skin); rrect(ctx, 400, fy, 120 - k * 10, 34, 17); ctx.fill()
+            setc(ctx, '#6E6C68'); rrect(ctx, 490 - k * 10, fy + 5, 22, 24, 8); ctx.fill()
+        setc(ctx, '#7D7B77', 0.7); ctx.set_line_width(4)
+        for k in range(3):
+            ctx.move_to(300 + k * 26, 1380); ctx.line_to(330 + k * 26, 1460); ctx.stroke()
+        ctx.restore()
+
+def office_dark(ctx, t):
+    """the main office in the dark: blinds, a front counter, the PA console glowing on the back desk."""
+    vgrad(ctx, 0, 0, W, H, '#151A22', '#07090C')
+    for x0 in (90, 600):                                   # windows with blinds
+        setc(ctx, '#20262F'); ctx.rectangle(x0, 260, 390, 560); ctx.fill()
+        for k in range(12):
+            setc(ctx, '#9FB8D8', 0.10); ctx.rectangle(x0 + 10, 280 + k * 45, 370, 18); ctx.fill()
+    setc(ctx, '#2A2F38'); ctx.rectangle(0, 1160, W, 30); ctx.fill()
+    vgrad(ctx, 0, 1190, W, H - 1190, '#1B1815', '#0B0A09')
+    # filing cabinets
+    for x0 in (40, 900):
+        setc(ctx, '#2C3138'); ctx.rectangle(x0, 860, 150, 330); ctx.fill()
+        for k in range(3):
+            setc(ctx, '#3A4048'); ctx.rectangle(x0 + 10, 880 + k * 105, 130, 90); ctx.fill()
+            setc(ctx, '#8E959E'); ctx.rectangle(x0 + 55, 915 + k * 105, 40, 10); ctx.fill()
+    # school crest/clock on the wall
+    setc(ctx, '#E9E9E4', 0.6); circle(ctx, 540, 170, 50); ctx.fill()
+    setc(ctx, '#222', 0.8); ctx.set_line_width(5); ctx.move_to(540, 170); ctx.line_to(540, 135); ctx.stroke()
+    ctx.move_to(540, 170); ctx.line_to(568, 182); ctx.stroke()
+
+def desk_phone(ctx, t, lines=('', ''), ring=0.0, speaker=0.0, talk=0.0, hand=0.0):
+    """office IP desk phone, close: LCD with two text lines, red ring light (ring 0..1 blinks), SPEAKER key
+    (speaker 0..1 lit green), talk 0..1 = sound rings from the speaker grille; hand 0..1 = a hand hovering over it."""
+    vgrad(ctx, 0, 0, W, H, '#0B0E13', '#040506')
+    vgrad(ctx, 0, 1500, W, H - 1500, '#3A2A1E', '#1E150F')            # desk wood
+    # body
+    setc(ctx, '#000000', 0.45); poly(ctx, [(90, 1640), (1010, 1640), (930, 640), (150, 640)]); ctx.fill()
+    g = cairo.LinearGradient(0, 600, 0, 1600); g.add_color_stop_rgb(0, 0.16, 0.17, 0.19); g.add_color_stop_rgb(1, 0.08, 0.085, 0.095)
+    poly(ctx, [(70, 1600), (1010, 1600), (930, 600), (150, 600)]); ctx.set_source(g); ctx.fill()
+    # handset (left)
+    setc(ctx, '#121418'); rrect(ctx, 110, 640, 190, 900, 80); ctx.fill()
+    setc(ctx, '#1C1F25'); rrect(ctx, 130, 660, 150, 860, 70); ctx.fill()
+    setc(ctx, '#0A0B0D')
+    for k in range(4):
+        circle(ctx, 205, 720 + k * 30, 7); ctx.fill(); circle(ctx, 205, 1460 - k * 30, 7); ctx.fill()
+    # LCD
+    lit = 1.0 if (lines[0] or lines[1]) else 0.0
+    setc(ctx, '#0F1A12'); rrect(ctx, 360, 690, 520, 250, 16); ctx.fill()
+    if lit:
+        glow(ctx, 620, 815, 420, '#9FD3A8', 0.25)
+        vgrad(ctx, 375, 705, 490, 220, '#B9E4C0', '#8FC79A')
+        lcd_text(ctx, lines[0], 620, 790, 54 if len(lines[0]) < 15 else 44, '#0E2414')
+        lcd_text(ctx, lines[1], 620, 880, 46 if len(lines[1]) < 17 else 38, '#0E2414')
+    # keypad
+    for r in range(4):
+        for c in range(3):
+            x = 420 + c * 135; y = 1010 + r * 105
+            setc(ctx, '#2A2E35'); rrect(ctx, x, y, 110, 80, 16); ctx.fill()
+            lab = '123456789*0#'[r * 3 + c]
+            text_c(ctx, lab, x + 55, y + 56, 40, '#C9CED6', True)
+    # SPEAKER key + grille
+    on = speaker > 0.5
+    if on:
+        glow(ctx, 470, 1500, 160, '#3BFF6B', 0.45)
+    setc(ctx, '#2FD25A' if on else '#2A2E35'); rrect(ctx, 380, 1460, 190, 76, 16); ctx.fill()
+    text_c(ctx, 'SPEAKER', 475, 1511, 30, '#08140C' if on else '#9AA1A8', True)
+    setc(ctx, '#050607')
+    for k in range(5):
+        for j in range(3):
+            circle(ctx, 700 + k * 38, 1470 + j * 32, 8); ctx.fill()
+    if talk > 0:
+        for r in range(3):
+            ph = (t * 1.6 + r / 3) % 1
+            ctx.set_line_width(8 * (1 - ph)); setc(ctx, '#D8FFE0', 0.55 * (1 - ph) * talk)
+            ctx.arc(780, 1500, 120 + ph * 300, math.pi * 1.05, math.pi * 1.95); ctx.stroke()
+    # ring light (top right corner)
+    blink = ring > 0 and (t * 2.5) % 1 < 0.5
+    glow(ctx, 860, 640, 260, '#FF3B30', 0.75 * ring if blink else 0.0)
+    setc(ctx, '#FF3B30' if blink else '#3A0E0C'); rrect(ctx, 810, 615, 100, 34, 14); ctx.fill()
+    if hand > 0:
+        ctx.save(); ctx.translate(0, (1 - ease(hand)) * -500)
+        setc(ctx, '#8FB3D9'); rrect(ctx, 560, -40, 260, 520, 90); ctx.fill()          # Reyes's rolled sleeve
+        setc(ctx, '#B9835C'); rrect(ctx, 580, 360, 220, 220, 90); ctx.fill()           # back of hand
+        for k in range(4):
+            setc(ctx, '#B9835C'); rrect(ctx, 590 + k * 52, 500, 44, 150 - abs(k - 1.5) * 18, 22); ctx.fill()
+        setc(ctx, '#A0704E'); rrect(ctx, 540, 420, 70, 150, 34); ctx.fill()           # thumb
+        ctx.restore()
