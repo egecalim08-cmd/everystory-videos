@@ -1301,3 +1301,222 @@ def flashback(ctx, t, amt=1.0, label='THIS MORNING  8:51 AM'):
         ext = ctx.text_extents(label)
         setc(ctx, '#000000', 0.55 * amt); rrect(ctx, W / 2 - ext.x_advance / 2 - 30, 150, ext.x_advance + 60, 72, 14); ctx.fill()
         setc(ctx, '#F1E3C8', amt); ctx.move_to(W / 2 - ext.x_advance / 2, 200); ctx.show_text(label)
+
+
+# ---------------------------------------------------------------- Part 8 additions
+def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0.0, feet=1.0):
+    """the library's double doors from inside, in the dark. Each door has a tall narrow window onto the hallway
+    (cold emergency light). silhouette 0..1 = a woman's shape (shoulder-length hair) standing in the left window;
+    twitch 0..1 = sudden small head jerks; lean 0..1 = she moves right up to the glass; eyes 0..1 = white eyes;
+    talk 0..1 = sound rings leaking through the gap under the doors; feet 0..1 = two shadows in that light strip."""
+    vgrad(ctx, 0, 0, W, H, '#121722', '#07090D')
+    vgrad(ctx, 0, 1500, W, H - 1500, '#1E1A17', '#0B0A09')               # carpet
+    # wall paneling
+    setc(ctx, '#161C27'); ctx.rectangle(0, 300, W, 1200); ctx.fill()
+    # light spill from under the doors onto the carpet
+    g = cairo.LinearGradient(0, 1500, 0, 1900)
+    g.add_color_stop_rgba(0, 0.70, 0.82, 0.90, 0.30); g.add_color_stop_rgba(1, 0.70, 0.82, 0.90, 0.0)
+    poly(ctx, [(160, 1500), (920, 1500), (1080, 1900), (0, 1900)]); ctx.set_source(g); ctx.fill()
+    # frame + doors
+    setc(ctx, '#20170F'); ctx.rectangle(130, 360, 820, 1145); ctx.fill()
+    for x0 in (160, 545):
+        vgrad(ctx, x0, 390, 375, 1105, '#3B2B1F', '#2A1E15')
+        setc(ctx, '#2A1E15'); ctx.set_line_width(8); ctx.rectangle(x0 + 30, 1130, 315, 330); ctx.stroke()
+    setc(ctx, '#140E09'); ctx.rectangle(535, 390, 10, 1110); ctx.fill()
+    # windows onto the hallway
+    wins = ((265, 560, 165, 520), (650, 560, 165, 520))
+    for (wx, wy, ww, wh) in wins:
+        vgrad(ctx, wx, wy, ww, wh, '#6F8E9B', '#2C3E48')
+        glow(ctx, wx + ww / 2, wy + 60, 200, '#CFE6F0', 0.25)
+    setc(ctx, '#FF3B30', 0.10); ctx.rectangle(650, 560, 165, 520); ctx.fill()      # an EXIT sign's glow in the right one
+    # the silhouette, clipped to the left window
+    if silhouette > 0:
+        wx, wy, ww, wh = wins[0]
+        ctx.save(); ctx.rectangle(wx, wy, ww, wh); ctx.clip()
+        sc = 1.0 + 0.55 * ease(lean)
+        jerk = 0.0
+        if twitch > 0:
+            ph = (t * 1.7) % 1
+            jerk = twitch * (0.32 if ph < 0.06 else (-0.18 if 0.5 < ph < 0.54 else 0.0))
+        cx, cy = wx + ww / 2 + 4, wy + 210 + 40 * ease(lean)
+        a = 0.93 * silhouette
+        ctx.translate(cx, cy); ctx.scale(sc, sc)
+        setc(ctx, '#0B1014', a)
+        rrect(ctx, -95, 95, 190, 500, 70); ctx.fill()                              # shoulders/body
+        ctx.save(); ctx.rotate(jerk)
+        ellipse(ctx, 0, 30, 70, 120); ctx.fill()                                   # hair, falling to the shoulders
+        ellipse(ctx, 0, -10, 52, 64); ctx.fill()                                   # head
+        if eyes > 0:
+            e = ease(eyes)
+            for ex in (-19, 19):
+                glow(ctx, ex, -12, 34, '#FFFFFF', 0.45 * e)
+                setc(ctx, '#F4F7FA', e); ellipse(ctx, ex, -12, 9, 6); ctx.fill()
+        ctx.restore()
+        ctx.restore()
+    for (wx, wy, ww, wh) in wins:                                                  # wired glass + reflection
+        setc(ctx, '#FFFFFF', 0.05); ctx.set_line_width(2)
+        for k in range(1, 9):
+            ctx.move_to(wx, wy + k * wh / 9); ctx.line_to(wx + ww, wy + k * wh / 9); ctx.stroke()
+        for k in range(1, 3):
+            ctx.move_to(wx + k * ww / 3, wy); ctx.line_to(wx + k * ww / 3, wy + wh); ctx.stroke()
+        g = cairo.LinearGradient(wx, wy, wx + ww, wy + wh)
+        g.add_color_stop_rgba(0, 1, 1, 1, 0.10); g.add_color_stop_rgba(0.5, 1, 1, 1, 0.0); g.add_color_stop_rgba(0.6, 1, 1, 1, 0.06)
+        ctx.rectangle(wx, wy, ww, wh); ctx.set_source(g); ctx.fill()
+        setc(ctx, '#140E09'); ctx.set_line_width(14); ctx.rectangle(wx, wy, ww, wh); ctx.stroke()
+    # pull handles
+    for hx in (490, 590):
+        setc(ctx, '#000000', 0.35); rrect(ctx, hx - 8, 930, 26, 300, 12); ctx.fill()
+        setc(ctx, '#A9AFB6'); rrect(ctx, hx - 13, 920, 26, 300, 12); ctx.fill()
+    # the gap under the doors: a strip of hallway light, two feet shadows in it
+    gy = 1497
+    glow(ctx, 540, gy + 6, 420, '#CFE6F0', 0.22)
+    vgrad(ctx, 160, gy, 760, 12, '#E2EEF4', '#9FB4C0'); ctx.rectangle(160, gy, 760, 12); ctx.fill()
+    if feet > 0:
+        setc(ctx, '#05070A', 0.95 * feet)
+        for fx in (305, 395):
+            rrect(ctx, fx - 32, gy - 1, 64, 14, 4); ctx.fill()
+    if talk > 0:
+        for r in range(3):
+            ph = (t * 1.4 + r / 3) % 1
+            ctx.set_line_width(7 * (1 - ph)); setc(ctx, '#DDEBF5', 0.55 * (1 - ph) * talk)
+            ctx.save(); ctx.translate(350, gy + 6); ctx.scale(1.0, 0.45)
+            ctx.arc(0, 0, 80 + ph * 420, math.pi, 2 * math.pi); ctx.stroke(); ctx.new_path(); ctx.restore()
+    # EXIT sign over the doors (the library side)
+    setc(ctx, '#0E1014'); rrect(ctx, 450, 230, 180, 76, 10); ctx.fill()
+    glow(ctx, 540, 268, 140, '#FF3B30', 0.3)
+    text_c(ctx, 'EXIT', 540, 290, 54, '#FF4A3D', True)
+
+def _handset(ctx, cx, cy, s, rot, col='#FFFFFF'):
+    """a phone-handset glyph (drawn, not an emoji)."""
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.scale(s, s)
+    setc(ctx, col); ctx.set_line_width(16); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.arc(0, 12, 34, math.pi * 1.12, math.pi * 1.88); ctx.stroke(); ctx.new_path()
+    for sx in (-1, 1):
+        rrect(ctx, sx * 32 - 14, -2, 28, 26, 9); ctx.fill()
+    ctx.restore()
+
+def phone_incoming(ctx, t, name='Mom', sub='mobile', thumb=0.0, ring=1.0, shake=0.0):
+    """iOS-style incoming call screen: caller name, a pulsing avatar, Decline / Accept buttons.
+    thumb 0..1 = the thumb moves in and hovers just above Accept."""
+    px, py, pw, ph = phone_frame(ctx, t, shake)
+    g = cairo.LinearGradient(0, py, 0, py + ph)
+    g.add_color_stop_rgb(0, 0.23, 0.25, 0.32); g.add_color_stop_rgb(1, 0.06, 0.07, 0.10)
+    rrect(ctx, px, py, pw, ph, 78); ctx.set_source(g); ctx.fill()
+    text_c(ctx, '10:34', px + 110, py + 70, 30, '#FFFFFF', True, 0.9)
+    text_c(ctx, name, px + pw / 2, py + 330, 96, '#FFFFFF', False)
+    text_c(ctx, sub, px + pw / 2, py + 400, 40, '#C7C7CC', False, 0.85)
+    ax, ay = px + pw / 2, py + 720
+    if ring > 0:
+        for r in range(2):
+            ph_ = (t * 0.9 + r / 2) % 1
+            setc(ctx, '#FFFFFF', 0.25 * (1 - ph_) * ring); ctx.set_line_width(5)
+            circle(ctx, ax, ay, 130 + ph_ * 140); ctx.stroke()
+    setc(ctx, '#8E8E93'); circle(ctx, ax, ay, 130); ctx.fill()
+    text_c(ctx, name[0].upper(), ax, ay + 38, 110, '#FFFFFF', True)
+    by = py + ph - 330
+    for bx, col, lab, rot in ((px + 190, '#FF3B30', 'Decline', math.pi * 0.75), (px + pw - 190, '#34C759', 'Accept', 0.0)):
+        if lab == 'Accept' and ring > 0:
+            glow(ctx, bx, by, 170, '#34C759', 0.25 + 0.15 * math.sin(t * 6))
+        setc(ctx, col); circle(ctx, bx, by, 95); ctx.fill()
+        _handset(ctx, bx, by, 1.15, rot)
+        text_c(ctx, lab, bx, by + 160, 36, '#FFFFFF', False, 0.9)
+    if thumb > 0:
+        th = ease(thumb)
+        tx, ty = px + pw - 150 + 6 * math.sin(t * 2.3), lerp(py + ph + 420, by + 170, th) + 4 * math.sin(t * 3.1)
+        setc(ctx, '#000000', 0.3 * th); ellipse(ctx, tx - 20, ty - 60, 70, 40); ctx.fill()     # its shadow on the glass
+        setc(ctx, '#B57D55'); rrect(ctx, tx - 75, ty - 40, 150, 520, 75); ctx.fill()
+        setc(ctx, '#E6C3A8', 0.8); rrect(ctx, tx - 45, ty - 26, 90, 80, 34); ctx.fill()        # thumbnail
+    hands(ctx, px, py, pw, ph)
+
+def school_street(ctx, t, lights=1.0, glow_face=1.0):
+    """outside the school: overcast daylight, police barricade with a cruiser (red/blue light bar), and in front a
+    silver sedan, driver's window showing a woman's silhouette lit by her phone."""
+    vgrad(ctx, 0, 0, W, H, '#8C98A3', '#C4CBD0')
+    # school in the distance
+    setc(ctx, '#6E7378'); ctx.rectangle(0, 640, W, 360); ctx.fill()
+    setc(ctx, '#5A5F64')
+    for k in range(9):
+        ctx.rectangle(40 + k * 118, 700, 70, 90); ctx.fill(); ctx.rectangle(40 + k * 118, 840, 70, 90); ctx.fill()
+    text_c(ctx, 'RIDGEVIEW HIGH SCHOOL', 540, 680, 34, '#E6E6E0', True, 0.8)
+    vgrad(ctx, 0, 1000, W, H - 1000, '#55595D', '#3A3D40')                    # road
+    setc(ctx, '#E8E6DA', 0.6)
+    for k in range(6):
+        ctx.rectangle(k * 220 - 40, 1230, 130, 12); ctx.fill()
+    # police cruiser + barricade
+    setc(ctx, '#1E2228'); rrect(ctx, 600, 930, 420, 150, 30); ctx.fill()
+    setc(ctx, '#E9ECEF'); rrect(ctx, 640, 880, 300, 90, 26); ctx.fill()
+    setc(ctx, '#2A3440'); rrect(ctx, 670, 895, 240, 60, 14); ctx.fill()
+    for wx in (680, 950):
+        setc(ctx, '#0E1014'); circle(ctx, wx, 1080, 42); ctx.fill()
+    on = (t * 3) % 1 < 0.5
+    setc(ctx, '#FF2A2A' if on else '#5A1010'); rrect(ctx, 720, 860, 70, 24, 8); ctx.fill()
+    setc(ctx, '#2A6BFF' if not on else '#0F2A66'); rrect(ctx, 790, 860, 70, 24, 8); ctx.fill()
+    glow(ctx, 755 if on else 825, 870, 380, '#FF2A2A' if on else '#2A6BFF', 0.45 * lights)
+    for bx in (120, 380):                                                     # sawhorse barricades
+        setc(ctx, '#2A2A2A'); ctx.set_line_width(10)
+        ctx.move_to(bx + 10, 1120); ctx.line_to(bx + 40, 1010); ctx.stroke(); ctx.move_to(bx + 200, 1120); ctx.line_to(bx + 170, 1010); ctx.stroke()
+        setc(ctx, '#F2F2F2'); ctx.rectangle(bx, 990, 210, 40); ctx.fill()
+        setc(ctx, '#E85D24')
+        for k in range(4):
+            poly(ctx, [(bx + k * 55, 990), (bx + k * 55 + 28, 990), (bx + k * 55 + 8, 1030), (bx + k * 55 - 20, 1030)]); ctx.fill()
+    # the silver sedan, close, from the side
+    setc(ctx, '#000000', 0.35); ellipse(ctx, 540, 1700, 560, 60); ctx.fill()
+    vgrad(ctx, -40, 1350, 1160, 330, '#C9CED3', '#8E959C'); rrect(ctx, -40, 1350, 1160, 330, 60); ctx.fill()
+    vgrad(ctx, 120, 1110, 800, 280, '#B9BFC5', '#9AA1A8')
+    poly(ctx, [(120, 1380), (260, 1130), (820, 1130), (960, 1380)]); ctx.fill()
+    # windows
+    setc(ctx, '#1A222B'); poly(ctx, [(190, 1370), (290, 1160), (520, 1160), (520, 1370)]); ctx.fill()
+    setc(ctx, '#1A222B'); poly(ctx, [(545, 1370), (545, 1160), (800, 1160), (890, 1370)]); ctx.fill()
+    # driver silhouette lit by a phone
+    setc(ctx, '#0B0E12'); ellipse(ctx, 400, 1255, 62, 80); ctx.fill(); ellipse(ctx, 400, 1225, 54, 60); ctx.fill()
+    rrect(ctx, 320, 1300, 170, 80, 30); ctx.fill()
+    if glow_face > 0:
+        glow(ctx, 430, 1290, 110, '#BFD6FF', 0.5 * glow_face)
+        setc(ctx, '#DDEBFF', 0.9 * glow_face); rrect(ctx, 438, 1290, 26, 44, 6); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.10); poly(ctx, [(300, 1160), (360, 1160), (250, 1370), (190, 1370)]); ctx.fill()
+    for wx in (230, 850):
+        setc(ctx, '#0E1014'); circle(ctx, wx, 1680, 110); ctx.fill()
+        setc(ctx, '#8E959C'); circle(ctx, wx, 1680, 55); ctx.fill()
+    setc(ctx, '#6E757C'); rrect(ctx, 600, 1420, 70, 16, 6); ctx.fill()        # door handle
+
+def phone_lock(ctx, t, time_str='10:33', date_str='Monday, November 30', notes=(), wake=1.0):
+    """iOS-style lock screen: big clock, then notification banners dropping in.
+    notes = [(appear_time, app_title, when, text)]; wake 0..1 fades the screen on from black."""
+    px, py, pw, ph = phone_frame(ctx, t)
+    g = cairo.LinearGradient(0, py, 0, py + ph)
+    g.add_color_stop_rgb(0, 0.12, 0.16, 0.26); g.add_color_stop_rgb(1, 0.04, 0.05, 0.08)
+    rrect(ctx, px, py, pw, ph, 78); ctx.set_source(g); ctx.fill()
+    text_c(ctx, date_str, px + pw / 2, py + 230, 38, '#FFFFFF', False, 0.85)
+    text_c(ctx, time_str, px + pw / 2, py + 420, 190, '#FFFFFF', True, 0.95)
+    y = py + 560
+    for (ap, title, when, text) in notes:
+        if t < ap:
+            break
+        a = ease_out(prog(t, ap, ap + 0.25))
+        ctx.save(); ctx.translate(0, (1 - a) * -60)
+        ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL); ctx.set_font_size(46)
+        words, lines, cur = text.split(), [], ''
+        for w_ in words:
+            tst = (cur + ' ' + w_).strip()
+            if ctx.text_extents(tst).x_advance <= pw - 150 or not cur:
+                cur = tst
+            else:
+                lines.append(cur); cur = w_
+        lines.append(cur)
+        bh = 130 + 62 * len(lines)
+        setc(ctx, '#3A3F4C', 0.92 * a); rrect(ctx, px + 30, y, pw - 60, bh, 40); ctx.fill()
+        setc(ctx, '#34C759', a); rrect(ctx, px + 60, y + 30, 54, 54, 14); ctx.fill()        # Messages app tile
+        setc(ctx, '#FFFFFF', a); ellipse(ctx, px + 87, y + 55, 18, 14); ctx.fill()
+        poly(ctx, [(px + 76, y + 62), (px + 72, y + 76), (px + 88, y + 66)]); ctx.fill()
+        ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(36)
+        setc(ctx, '#FFFFFF', a); ctx.move_to(px + 135, y + 70); ctx.show_text(title)
+        ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL); ctx.set_font_size(30)
+        ext = ctx.text_extents(when); setc(ctx, '#C7C7CC', a); ctx.move_to(px + pw - 70 - ext.x_advance, y + 70); ctx.show_text(when)
+        ctx.set_font_size(46); setc(ctx, '#FFFFFF', a)
+        for i, ln in enumerate(lines):
+            ctx.move_to(px + 60, y + 150 + i * 62); ctx.show_text(ln)
+        ctx.restore()
+        y += bh + 24
+    if wake < 1:
+        setc(ctx, '#000000', 1 - wake); rrect(ctx, px, py, pw, ph, 78); ctx.fill()
+    hands(ctx, px, py, pw, ph)
