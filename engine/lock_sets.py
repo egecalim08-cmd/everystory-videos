@@ -1304,11 +1304,13 @@ def flashback(ctx, t, amt=1.0, label='THIS MORNING  8:51 AM'):
 
 
 # ---------------------------------------------------------------- Part 8 additions
-def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0.0, feet=1.0):
+def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0.0, feet=1.0, phone=0.0):
     """the library's double doors from inside, in the dark. Each door has a tall narrow window onto the hallway
     (cold emergency light). silhouette 0..1 = a woman's shape (shoulder-length hair) standing in the left window;
     twitch 0..1 = sudden small head jerks; lean 0..1 = she moves right up to the glass; eyes 0..1 = white eyes;
-    talk 0..1 = sound rings leaking through the gap under the doors; feet 0..1 = two shadows in that light strip."""
+    talk 0..1 = sound rings leaking through the gap under the doors; feet 0..1 = two shadows in that light strip.
+    phone 0..1 (Part 9) = a ringing phone in the silhouette's hand: its screen glows at hip height in the window,
+    flickering with the ring, and its light pulses under the doors."""
     vgrad(ctx, 0, 0, W, H, '#121722', '#07090D')
     vgrad(ctx, 0, 1500, W, H - 1500, '#1E1A17', '#0B0A09')               # carpet
     # wall paneling
@@ -1352,6 +1354,16 @@ def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0
                 glow(ctx, ex, -12, 34, '#FFFFFF', 0.45 * e)
                 setc(ctx, '#F4F7FA', e); ellipse(ctx, ex, -12, 9, 6); ctx.fill()
         ctx.restore()
+        if phone > 0:                                                              # a lit phone in her hand
+            ring = 0.75 + 0.25 * math.sin(t * 9)
+            glow(ctx, 48, 230, 170, '#BFD6FF', 0.55 * phone * ring)
+            setc(ctx, '#0B1014', a); rrect(ctx, 22, 230, 52, 80, 16); ctx.fill()     # the hand around it
+            setc(ctx, '#E4EEFF', phone * ring); rrect(ctx, 30, 180, 36, 64, 6); ctx.fill()
+            setc(ctx, '#34C759', phone * ring); circle(ctx, 48, 228, 7); ctx.fill()
+            for r in range(3):
+                ph_ = (t * 1.5 + r / 3) % 1
+                ctx.set_line_width(5 * (1 - ph_)); setc(ctx, '#DDEBFF', 0.6 * (1 - ph_) * phone)
+                circle(ctx, 48, 212, 50 + ph_ * 130); ctx.stroke()
         ctx.restore()
     for (wx, wy, ww, wh) in wins:                                                  # wired glass + reflection
         setc(ctx, '#FFFFFF', 0.05); ctx.set_line_width(2)
@@ -1371,6 +1383,8 @@ def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0
     gy = 1497
     glow(ctx, 540, gy + 6, 420, '#CFE6F0', 0.22)
     vgrad(ctx, 160, gy, 760, 12, '#E2EEF4', '#9FB4C0'); ctx.rectangle(160, gy, 760, 12); ctx.fill()
+    if phone > 0:
+        glow(ctx, 350, gy + 10, 380, '#BFD6FF', 0.35 * phone * (0.6 + 0.4 * math.sin(t * 9)))
     if feet > 0:
         setc(ctx, '#05070A', 0.95 * feet)
         for fx in (305, 395):
@@ -1395,9 +1409,10 @@ def _handset(ctx, cx, cy, s, rot, col='#FFFFFF'):
         rrect(ctx, sx * 32 - 14, -2, 28, 26, 9); ctx.fill()
     ctx.restore()
 
-def phone_incoming(ctx, t, name='Mom', sub='mobile', thumb=0.0, ring=1.0, shake=0.0):
+def phone_incoming(ctx, t, name='Mom', sub='mobile', thumb=0.0, ring=1.0, shake=0.0, side='accept', press=0.0):
     """iOS-style incoming call screen: caller name, a pulsing avatar, Decline / Accept buttons.
-    thumb 0..1 = the thumb moves in and hovers just above Accept."""
+    thumb 0..1 = the thumb moves in and hovers just above Accept (side='decline': over Decline, from the left);
+    press 0..1 = that button is pressed (darkens, the thumb sinks onto it)."""
     px, py, pw, ph = phone_frame(ctx, t, shake)
     g = cairo.LinearGradient(0, py, 0, py + ph)
     g.add_color_stop_rgb(0, 0.23, 0.25, 0.32); g.add_color_stop_rgb(1, 0.06, 0.07, 0.10)
@@ -1418,11 +1433,14 @@ def phone_incoming(ctx, t, name='Mom', sub='mobile', thumb=0.0, ring=1.0, shake=
         if lab == 'Accept' and ring > 0:
             glow(ctx, bx, by, 170, '#34C759', 0.25 + 0.15 * math.sin(t * 6))
         setc(ctx, col); circle(ctx, bx, by, 95); ctx.fill()
+        if press > 0 and lab.lower() == side:
+            setc(ctx, '#000000', 0.35 * press); circle(ctx, bx, by, 95); ctx.fill()
         _handset(ctx, bx, by, 1.15, rot)
         text_c(ctx, lab, bx, by + 160, 36, '#FFFFFF', False, 0.9)
     if thumb > 0:
         th = ease(thumb)
-        tx, ty = px + pw - 150 + 6 * math.sin(t * 2.3), lerp(py + ph + 420, by + 170, th) + 4 * math.sin(t * 3.1)
+        tx0 = px + pw - 150 if side == 'accept' else px + 230
+        tx, ty = tx0 + 6 * math.sin(t * 2.3), lerp(py + ph + 420, by + 170 - 110 * press, th) + 4 * math.sin(t * 3.1)
         setc(ctx, '#000000', 0.3 * th); ellipse(ctx, tx - 20, ty - 60, 70, 40); ctx.fill()     # its shadow on the glass
         setc(ctx, '#B57D55'); rrect(ctx, tx - 75, ty - 40, 150, 520, 75); ctx.fill()
         setc(ctx, '#E6C3A8', 0.8); rrect(ctx, tx - 45, ty - 26, 90, 80, 34); ctx.fill()        # thumbnail
@@ -1519,4 +1537,131 @@ def phone_lock(ctx, t, time_str='10:33', date_str='Monday, November 30', notes=(
         y += bh + 24
     if wake < 1:
         setc(ctx, '#000000', 1 - wake); rrect(ctx, px, py, pw, ph, 78); ctx.fill()
+    hands(ctx, px, py, pw, ph)
+
+
+# ---------------------------------------------------------------- Part 9 additions
+def phone_thread(ctx, t, contact, items, typing_text='', typed=0.0, scroll=0.0, highlight=(), shake=0.0, clock='10:34', keyboard=0.0):
+    """iMessage thread with timestamps and receipts.
+    items = list of tuples:
+      ('stamp', text)                       centered grey timestamp row
+      ('msg', text, mine, appear[, dots])   bubble; dots=True -> 0.9 s of typing dots before it appears
+      ('receipt', text, appear)             small grey line under the last outgoing bubble (Delivered / Read 10:34)
+    typing_text/typed 0..1 = text being typed in the input bar (cursor blinks); scroll = px the thread is pulled down
+    (positive = scrolled up to older messages); highlight = indices of 'msg' items to box in red;
+    keyboard 0..1 = the on-screen keyboard slides up and the input bar rides on top of it."""
+    px, py, pw, ph = phone_frame(ctx, t, shake)
+    setc(ctx, '#000000'); rrect(ctx, px, py, pw, ph, 78); ctx.fill()
+    kb_h = 600 * ease(keyboard)
+    ctx.save(); rrect(ctx, px, py + 270, pw, ph - 270 - 150 - kb_h, 0); ctx.clip()
+    y = py + 330 + scroll
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+    for idx, it in enumerate(items):
+        kind = it[0]
+        if kind == 'stamp':
+            text_c(ctx, it[1], px + pw / 2, y + 30, 28, '#8E8E93', False); y += 70; continue
+        if kind == 'receipt':
+            if t >= it[2]:
+                ctx.save(); ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+                ctx.set_font_size(28); ext = ctx.text_extents(it[1]); setc(ctx, '#8E8E93', ease_out(prog(t, it[2], it[2] + 0.2)))
+                ctx.move_to(px + pw - 60 - ext.x_advance, y - 10); ctx.show_text(it[1]); ctx.restore()
+                y += 34
+            continue
+        _, text, mine, ap = it[:4]
+        dots = it[4] if len(it) > 4 else False
+        if dots and ap - 1.4 <= t < ap:
+            setc(ctx, '#2C2C2E'); rrect(ctx, px + 50, y, 200, 110, 55); ctx.fill()
+            for k in range(3):
+                b = 0.35 + 0.65 * abs(math.sin(t * 5 + k * 0.7))
+                setc(ctx, '#8E8E93', b); circle(ctx, px + 100 + k * 50, y + 55, 13); ctx.fill()
+            break
+        if t < ap:
+            break
+        a = ease_out(prog(t, ap, ap + 0.2))
+        ctx.set_font_size(48)
+        max_tw = pw - 220
+        words, lines, cur = text.split(), [], ''
+        for w_ in words:
+            tst = (cur + ' ' + w_).strip()
+            if ctx.text_extents(tst).x_advance <= max_tw or not cur:
+                cur = tst
+            else:
+                lines.append(cur); cur = w_
+        if cur:
+            lines.append(cur)
+        tw = max(ctx.text_extents(l).x_advance for l in lines)
+        bw, bh = tw + 76, 46 + 60 * len(lines)
+        bx = px + pw - 50 - bw if mine else px + 50
+        setc(ctx, '#0A84FF' if mine else '#2C2C2E', a); rrect(ctx, bx, y, bw, bh, 50); ctx.fill()
+        setc(ctx, '#FFFFFF', a)
+        for li, ln in enumerate(lines):
+            ctx.move_to(bx + 38, y + 72 + li * 60); ctx.show_text(ln)
+        if idx in highlight:
+            hl = 0.7 + 0.3 * math.sin(t * 8)
+            setc(ctx, '#FF3B30', hl); ctx.set_line_width(7); rrect(ctx, bx - 14, y - 14, bw + 28, bh + 28, 60); ctx.stroke()
+        y += bh + 30
+    ctx.restore()
+    # header (drawn over the scrolled thread)
+    setc(ctx, '#121214'); ctx.rectangle(px + 20, py + 60, pw - 40, 210); ctx.fill()
+    text_c(ctx, clock, px + 110, py + 70, 30, '#FFFFFF', True, 0.9)
+    setc(ctx, '#6E6E73'); circle(ctx, px + pw / 2, py + 150, 46); ctx.fill()
+    text_c(ctx, contact[0].upper(), px + pw / 2, py + 165, 40, '#FFFFFF', True)
+    text_c(ctx, contact, px + pw / 2, py + 240, 30, '#FFFFFF', False)
+    setc(ctx, '#0A84FF'); ctx.set_line_width(7); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.move_to(px + 75, py + 130); ctx.line_to(px + 52, py + 153); ctx.line_to(px + 75, py + 176); ctx.stroke()
+    # keyboard
+    if kb_h > 0:
+        ky = py + ph - kb_h
+        ctx.save(); rrect(ctx, px, py, pw, ph, 78); ctx.clip()
+        setc(ctx, '#1C1C1E'); ctx.rectangle(px, ky, pw, 700); ctx.fill()
+        ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        kw, kh, gap = (pw - 40) / 10, 96, 12
+        for r, row in enumerate(('qwertyuiop', 'asdfghjkl', 'zxcvbnm')):
+            x0 = px + 20 + (10 - len(row)) * kw / 2
+            for k, ch in enumerate(row):
+                kx, ky_ = x0 + k * kw + gap / 2, ky + 30 + r * (kh + 22)
+                setc(ctx, '#4A4A4D'); rrect(ctx, kx, ky_, kw - gap, kh, 12); ctx.fill()
+                text_c(ctx, ch, kx + (kw - gap) / 2, ky_ + 64, 40, '#FFFFFF', False)
+        sy = ky + 30 + 3 * (kh + 22)
+        setc(ctx, '#2E2E30'); rrect(ctx, px + 26, sy, 150, kh, 12); ctx.fill()
+        setc(ctx, '#4A4A4D'); rrect(ctx, px + 190, sy, pw - 400, kh, 12); ctx.fill()
+        text_c(ctx, 'space', px + 190 + (pw - 400) / 2, sy + 62, 34, '#FFFFFF', False)
+        setc(ctx, '#2E2E30'); rrect(ctx, px + pw - 196, sy, 170, kh, 12); ctx.fill()
+        text_c(ctx, 'return', px + pw - 111, sy + 62, 34, '#FFFFFF', False)
+        ctx.restore()
+    # input bar
+    iy = py + ph - 140 - kb_h
+    setc(ctx, '#121214'); ctx.rectangle(px + 20, iy - 10, pw - 40, 130); ctx.fill()
+    setc(ctx, '#3A3A3C'); ctx.set_line_width(3); rrect(ctx, px + 50, iy + 10, pw - 100, 80, 40); ctx.stroke()
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL); ctx.set_font_size(36)
+    shown = typing_text[:int(len(typing_text) * clamp(typed))]
+    if shown:
+        while ctx.text_extents(shown).x_advance > pw - 220:
+            shown = shown[1:]
+        setc(ctx, '#FFFFFF'); ctx.move_to(px + 85, iy + 63); ctx.show_text(shown)
+        cx_ = px + 88 + ctx.text_extents(shown).x_advance
+    else:
+        setc(ctx, '#6E6E73'); ctx.move_to(px + 85, iy + 63); ctx.show_text('iMessage'); cx_ = px + 85
+    if typing_text and (t * 2) % 1 < 0.55:
+        setc(ctx, '#0A84FF'); ctx.rectangle(cx_, iy + 30, 4, 44); ctx.fill()
+    hands(ctx, px, py, pw, ph)
+
+def phone_outgoing(ctx, t, name='Mom', status='calling...', shake=0.0):
+    """iOS-style outgoing call screen: name, 'calling...', round buttons, red end button."""
+    px, py, pw, ph = phone_frame(ctx, t, shake)
+    g = cairo.LinearGradient(0, py, 0, py + ph)
+    g.add_color_stop_rgb(0, 0.20, 0.22, 0.28); g.add_color_stop_rgb(1, 0.05, 0.06, 0.09)
+    rrect(ctx, px, py, pw, ph, 78); ctx.set_source(g); ctx.fill()
+    text_c(ctx, '10:35', px + 110, py + 70, 30, '#FFFFFF', True, 0.9)
+    text_c(ctx, name, px + pw / 2, py + 330, 96, '#FFFFFF', False)
+    dots = int(t * 2) % 4
+    text_c(ctx, status.rstrip('.') + '.' * dots, px + pw / 2, py + 400, 40, '#C7C7CC', False, 0.85)
+    for row in range(2):
+        for col in range(3):
+            bx, by = px + 170 + col * 220, py + 720 + row * 240
+            setc(ctx, '#FFFFFF', 0.14); circle(ctx, bx, by, 82); ctx.fill()
+            setc(ctx, '#FFFFFF', 0.55); circle(ctx, bx, by, 14); ctx.fill()
+    ex, ey = px + pw / 2, py + ph - 260
+    setc(ctx, '#FF3B30'); circle(ctx, ex, ey, 95); ctx.fill()
+    _handset(ctx, ex, ey, 1.15, math.pi * 0.75)
     hands(ctx, px, py, pw, ph)
