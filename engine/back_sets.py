@@ -6,6 +6,7 @@ Sets: living_room (+ draw_couch), backrooms_hall (one-point perspective corridor
 """
 import math, random, cairo
 from engine import *
+from engine import _darken
 
 LOOKS['leo_b'] = dict(skin='#E2AE86', hair='#4A2F1C', hairstyle='messy', jacket='#2F5D7C', jacket_dark='#244A63',
                       pants='#2B2F3A', shoes='#E6E6E6', pack=None, hood=True)
@@ -180,7 +181,9 @@ def light_level(t, flicker, i=0):
     v = math.sin(t * 37 + i * 1.7) + math.sin(t * 53.1 + i * 2.3) + math.sin(t * 11.3 + i)
     return 1.0 if v > 1.6 * flicker - 0.3 else 0.15
 
-def backrooms_hall(ctx, t, flicker=0.0, end_light=0.0, hall=None, dark=0.0, haze=1.0):
+def backrooms_hall(ctx, t, flicker=0.0, end_light=0.0, hall=None, dark=0.0, haze=1.0, out_z=None):
+    """out_z: lights farther than this depth are dead and the corridor beyond it is swallowed by darkness
+    (used for 'the lights go out one by one, coming closer')."""
     h = hall or Hall()
     lv = light_level(t, flicker)
     # back opening (the corridor goes on into gloom)
@@ -230,8 +233,18 @@ def backrooms_hall(ctx, t, flicker=0.0, end_light=0.0, hall=None, dark=0.0, haze
     if end_light > 0:
         setc(ctx, '#FFFFFF', end_light); ctx.rectangle(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.fill()
     # fluorescent panels
+    if out_z is not None and out_z < ZF:
+        for k in range(6):                                                  # feathered edge of the darkness
+            z = max(out_z - 0.9 + k * 0.18, ZN + 0.01)
+            a, b = h.P(XL, YC, z), h.P(XR, YF, z)
+            setc(ctx, '#080603', 0.16 if k < 5 else 0.0)
+            ctx.rectangle(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.fill()
+        a, b = h.P(XL, YC, max(out_z, ZN + 0.01)), h.P(XR, YF, max(out_z, ZN + 0.01))
+        setc(ctx, '#080603', 0.9); ctx.rectangle(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.fill()
     for i, lz in enumerate(LIGHTS_Z):
         li = light_level(t, flicker, i)
+        if out_z is not None and lz + 0.35 > out_z:
+            li = 0.0
         p = h.P(0, YC, lz + 0.35)
         setc(ctx, '#FFFDF0' if li > 0.5 else '#8E875E')
         h.quad(ctx, [(-0.3, YC, lz), (0.3, YC, lz), (0.3, YC, lz + 0.7), (-0.3, YC, lz + 0.7)]); ctx.fill()
@@ -382,3 +395,177 @@ def walkie_close(ctx, t, talk=0.0, led=1.0, where='home', static=0.0, shake=0.0)
         for _ in range(int(220 * static)):
             setc(ctx, '#FFFFFF' if rng.random() < 0.5 else '#000000', 0.12 * static)
             ctx.rectangle(rng.uniform(0, W), rng.uniform(0, H), rng.uniform(2, 14), 2); ctx.fill()
+
+
+# ---------------------------------------------------------------- Part 2+: side room, scrolling wall, the Echo
+ECHO = '#0A0805'
+
+def draw_echo(ctx, x, fy, s=1.0, facing=1, ph=0.0, hunch=0.9, head_drop=0.6, arm_sway=0.0, col=ECHO, soft=True):
+    """The Echo: impossibly tall and thin, always a silhouette. Feet at (x, fy). s=1 -> ~1500 px standing.
+    facing 1/-1 = side view (hunch: torso lean forward in rad, head_drop: neck bend, ph: slow walk phase);
+    facing 0 = front view, standing still, legs apart, arms hanging past the knees."""
+    def limb(p1, p2, w):
+        thick_line(ctx, p1, p2, w, col)
+    def hand(wr, a, fdir, pw):
+        for f in range(4):
+            fa = a + (f - 1.5) * 0.12
+            tip = (wr[0] + fdir * math.sin(fa) * 110 * s, wr[1] + math.cos(fa) * 110 * s)
+            limb(wr, tip, (5 + pw * 0.6) * s)
+    def body_front(pw):
+        L = 380 * s
+        hip = (x, fy - 2 * L + 10 * s)
+        for side in (-1, 1):
+            knee = (x + side * 44 * s, hip[1] + L)
+            foot = (x + side * 70 * s, fy)
+            limb((x + side * 16 * s, hip[1]), knee, (20 + pw) * s); limb(knee, foot, (15 + pw) * s)
+            limb(foot, (foot[0] + side * 30 * s, foot[1] + 4 * s), (12 + pw) * s)
+        T = 520 * s
+        sh_y = hip[1] - T
+        ctx.save(); setc(ctx, col)
+        ctx.move_to(x - 30 * s, hip[1]); ctx.line_to(x + 30 * s, hip[1]); ctx.line_to(x + 70 * s, sh_y); ctx.line_to(x - 70 * s, sh_y)
+        ctx.close_path(); ctx.fill(); ctx.restore()
+        hy = sh_y - 40 * s + head_drop * 90 * s                                 # head hangs low between the shoulders
+        limb((x, sh_y), (x, hy), (18 + pw) * s)
+        setc(ctx, col); ellipse(ctx, x + 6 * s, hy - 40 * s, (36 + pw / 2) * s, (70 + pw / 2) * s); ctx.fill()
+        for side in (-1, 1):
+            a = 0.1 + arm_sway * side + 0.03 * math.sin(ph + side)
+            sh = (x + side * 66 * s, sh_y + 10 * s)
+            el = (sh[0] + side * math.sin(a) * 330 * s, sh[1] + math.cos(a) * 330 * s)
+            wr = (el[0] + side * math.sin(a * 0.5) * 330 * s, el[1] + math.cos(a * 0.5) * 330 * s)
+            limb(sh, el, (14 + pw) * s); limb(el, wr, (11 + pw) * s)
+            hand(wr, a * 0.5, side, pw)
+        return hip, (x, sh_y)
+    def body(pw):
+        L = 380 * s
+        sw = math.sin(ph) * 0.32
+        hip = (x, fy - 2 * L * math.cos(abs(sw) * 0.5) + 6 * s)
+        for k, a in ((0, sw), (1, -sw)):                                     # legs: long thigh + shin, slight knee
+            knee = (hip[0] + facing * math.sin(a) * L, hip[1] + math.cos(a) * L)
+            a2 = a - 0.18 * (1 if a < 0 else 0.3)
+            foot = (knee[0] + facing * math.sin(a2) * L, knee[1] + math.cos(a2) * L)
+            limb(hip, knee, (20 + pw) * s); limb(knee, foot, (15 + pw) * s)
+            limb(foot, (foot[0] + facing * 46 * s, foot[1] + 4 * s), (10 + pw) * s)
+        T = 500 * s
+        sh = (hip[0] + facing * math.sin(hunch) * T, hip[1] - math.cos(hunch) * T)
+        ctx.save()                                                              # narrow torso, ribs pinched
+        ctx.move_to(hip[0] - 26 * s, hip[1]); ctx.line_to(hip[0] + 26 * s, hip[1])
+        ctx.line_to(sh[0] + 40 * s, sh[1]); ctx.line_to(sh[0] - 40 * s, sh[1]); ctx.close_path()
+        setc(ctx, col); ctx.fill(); ctx.restore()
+        limb(hip, sh, (54 + pw) * s)
+        na = hunch + head_drop * 1.4                                            # neck bends forward and down
+        nk = (sh[0] + facing * math.sin(na) * 90 * s, sh[1] - math.cos(na) * 90 * s)
+        limb(sh, nk, (16 + pw) * s)
+        ctx.save(); ctx.translate(*nk); ctx.rotate(facing * na)
+        setc(ctx, col); ellipse(ctx, 0, -50 * s, (38 + pw / 2) * s, (72 + pw / 2) * s); ctx.fill()
+        ctx.restore()
+        for k, off in ((0, 0.08), (1, -0.05)):                                 # arms: hang to the knees, long fingers
+            a = off + arm_sway * (1 if k else -1) + 0.15 * math.sin(ph + k * 3.1)
+            el = (sh[0] + facing * math.sin(a) * 330 * s, sh[1] + math.cos(a) * 330 * s)
+            a2 = a + 0.12
+            wr = (el[0] + facing * math.sin(a2) * 330 * s, el[1] + math.cos(a2) * 330 * s)
+            limb(sh, el, (14 + pw) * s); limb(el, wr, (11 + pw) * s)
+            hand(wr, a2, facing, pw)
+        return hip, sh
+    fn = body_front if facing == 0 else body
+    if soft:
+        ctx.push_group(); fn(22); ctx.pop_group_to_source(); ctx.paint_with_alpha(0.22)
+    return fn(0)
+
+def echo_fingers(ctx, ex, y0, reach=1.0, side=1, s=1.0, col=ECHO):
+    """four long jointed fingers curling round a door-frame edge at x=ex from the far side (side=1: from the right)."""
+    for f in range(4):
+        y = y0 + f * 38 * s
+        ln = (60 + 14 * (f in (1, 2))) * s * reach
+        k1 = (ex - side * ln, y + 6 * s * reach)
+        k2 = (k1[0] - side * 30 * s * reach, k1[1] + 22 * s * reach)
+        thick_line(ctx, (ex + side * 10 * s, y - 4 * s), k1, 12 * s, col)
+        thick_line(ctx, k1, k2, 8 * s, col)
+
+DOOR = (380, 470, 360, 930)          # side-room doorway: x, y, w, h (threshold at y=1400)
+
+def side_room(ctx, t, hall_light=1.0, flicker=0.0, behind=None, shadow_x=None, shadow_len=0.0):
+    """Inside a dim side room, facing the doorway onto the lit corridor. behind(ctx) draws things in the
+    corridor (clipped to the doorway). shadow_x: x of something standing in the doorway -> long shadow on the floor."""
+    dx, dy, dw, dh = DOOR
+    hl = hall_light * light_level(t, flicker, 2)
+    vgrad(ctx, 0, 0, W, 1400, '#3E3719', '#4A4220')                          # room wall, unlit
+    for k in range(0, W + 90, 90):
+        setc(ctx, '#2E2912', 0.35); ctx.rectangle(k, 0, 30, 1400); ctx.fill()
+    vgrad(ctx, 0, 0, W, 210, '#2A2512', '#37311A')                          # dead ceiling panel strip
+    setc(ctx, '#1F1B0C', 0.8); ctx.rectangle(330, 120, 420, 70); ctx.fill()
+    setc(ctx, '#2B2611'); ctx.rectangle(0, 1370, W, 30); ctx.fill()          # baseboard
+    vgrad(ctx, 0, 1400, W, H - 1400, '#3A311A', '#1E190C')                    # carpet
+    # the corridor beyond the doorway
+    ctx.save(); ctx.rectangle(dx, dy, dw, dh); ctx.clip()
+    vgrad(ctx, dx, dy, dw, dh, '#E8D682', '#D2BE62')
+    for k in range(dx - 40, dx + dw + 40, 46):
+        setc(ctx, '#B39D45', 0.35); ctx.rectangle(k, dy, 12, dh); ctx.fill()
+    setc(ctx, '#9C8638'); ctx.rectangle(dx, 1280, dw, 22); ctx.fill()
+    vgrad(ctx, dx, 1302, dw, 98, '#B9A253', '#A08A40')
+    glow(ctx, dx + dw / 2, dy - 40, 420, '#FFF6C8', 0.5)
+    if behind:
+        behind(ctx)
+    if hl < 1:
+        setc(ctx, '#0B0904', (1 - hl) * 0.85); ctx.rectangle(dx, dy, dw, dh); ctx.fill()
+    ctx.restore()
+    # spill of light onto the room floor + soft lit edges of the wall around the frame
+    g = cairo.LinearGradient(0, 1400, 0, H)
+    g.add_color_stop_rgba(0, 1, 0.93, 0.6, 0.42 * hl); g.add_color_stop_rgba(1, 1, 0.93, 0.6, 0.0)
+    poly(ctx, [(dx, 1400), (dx + dw, 1400), (dx + dw + 330, H), (dx - 330, H)]); ctx.set_source(g); ctx.fill()
+    glow(ctx, dx + dw / 2, dy + dh / 2, 700, '#FFE9A0', 0.16 * hl)
+    if shadow_x is not None and shadow_len > 0:
+        far = shadow_x + (shadow_x - (dx + dw / 2)) * 1.6
+        setc(ctx, ECHO, 0.75 * hl)
+        poly(ctx, [(shadow_x - 14, 1400), (shadow_x + 14, 1400),
+                   (lerp(shadow_x, far, shadow_len) + 60 * shadow_len, lerp(1400, H, shadow_len)),
+                   (lerp(shadow_x, far, shadow_len) - 60 * shadow_len, lerp(1400, H, shadow_len))]); ctx.fill()
+    setc(ctx, '#6E5F26'); ctx.set_line_width(20); ctx.rectangle(dx - 10, dy - 10, dw + 20, dh + 10); ctx.stroke()  # frame
+    setc(ctx, '#B59F48', 0.5 * hl); ctx.set_line_width(4); ctx.rectangle(dx - 1, dy - 1, dw + 2, dh); ctx.stroke()
+    return hl
+
+def scroll_wall(ctx, t, off=0.0, end_glow=0.0, flicker=0.0):
+    """side-on corridor wall that scrolls by `off` px (camera tracking a running kid). end_glow lights the right side."""
+    lv = light_level(t, flicker)
+    vgrad(ctx, 0, 0, W, 1380, '#DCC86C', '#CDB75B')
+    o = off % 90
+    for k in range(-90, W + 90, 90):
+        setc(ctx, '#BFA94E', 0.35); ctx.rectangle(k - o, 0, 30, 1380); ctx.fill()
+    o2 = off % 600
+    for k in range(-600, W + 600, 600):                                       # doorways into other rooms
+        setc(ctx, '#8E7A32'); ctx.rectangle(k - o2 + 200, 560, 260, 820); ctx.fill()
+        setc(ctx, '#6C5C24'); ctx.rectangle(k - o2 + 200, 560, 260, 40); ctx.fill()
+    vgrad(ctx, 0, 0, W, 260, '#E6DDAA', '#D8CD95')
+    o3 = off % 540
+    for k in range(-540, W + 540, 540):
+        setc(ctx, '#FFFDF0' if lv > 0.5 else '#8E875E'); ctx.rectangle(k - o3 + 60, 150, 300, 80); ctx.fill()
+        if lv > 0.5:
+            glow(ctx, k - o3 + 210, 260, 420, '#FFF6C8', 0.25)
+    setc(ctx, '#A48F3E'); ctx.rectangle(0, 1340, W, 40); ctx.fill()
+    vgrad(ctx, 0, 1380, W, H - 1380, '#A68E47', '#7E6A30')
+    o4 = off % 700
+    for k in range(-700, W + 700, 700):
+        setc(ctx, '#6F5D28', 0.35); ellipse(ctx, k - o4 + 300, 1600, 200, 45); ctx.fill()
+    if end_glow > 0:
+        g = cairo.LinearGradient(W * 0.35, 0, W, 0)
+        g.add_color_stop_rgba(0, 1, 1, 1, 0); g.add_color_stop_rgba(1, 1, 1, 1, 0.85 * end_glow)
+        ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+    if lv < 0.5:
+        setc(ctx, '#0B0904', 0.65); ctx.rectangle(0, 0, W, H); ctx.fill()
+
+def hand_over_mouth(ctx, hx, hy, s, from_side=-1, look='leo_b'):
+    """Leo's hand clamped over a front-facing head's mouth (head centre hx, hy, head scale s); sleeve from the side."""
+    lk = LOOKS[look]
+    skin, dark = lk['skin'], _darken(lk['skin'], 0.78)
+    mx, my = hx, hy + 36 * s
+    back = (mx + from_side * 52 * s, my + 4 * s)                               # back of the hand, on the sleeve side
+    thick_line(ctx, (back[0] + from_side * 420 * s, back[1] + 300 * s), (back[0] + from_side * 30 * s, back[1] + 16 * s), 50 * s, lk['jacket'])
+    setc(ctx, lk['jacket_dark']); ellipse(ctx, back[0] + from_side * 40 * s, back[1] + 26 * s, 26 * s, 30 * s); ctx.fill()   # cuff
+    setc(ctx, skin); ellipse(ctx, back[0], back[1], 40 * s, 36 * s); ctx.fill()
+    for k in range(4):                                                          # four fingers across the mouth
+        fy = my - 21 * s + k * 14 * s
+        x0, x1 = back[0], mx - from_side * (58 - 6 * abs(k - 1.5)) * s
+        lo, hi = min(x0, x1), max(x0, x1)
+        setc(ctx, dark); rrect(ctx, lo - 1.5 * s, fy - 7.5 * s, hi - lo + 3 * s, 15 * s, 7.5 * s); ctx.fill()
+        setc(ctx, skin); rrect(ctx, lo, fy - 6 * s, hi - lo, 12 * s, 6 * s); ctx.fill()
+    setc(ctx, dark); ellipse(ctx, back[0] - from_side * 4 * s, my - 30 * s, 13 * s, 17 * s); ctx.fill()   # thumb
+    setc(ctx, skin); ellipse(ctx, back[0] - from_side * 4 * s, my - 30 * s, 11 * s, 15 * s); ctx.fill()
