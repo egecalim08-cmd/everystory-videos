@@ -1124,3 +1124,180 @@ def desk_phone(ctx, t, lines=('', ''), ring=0.0, speaker=0.0, talk=0.0, hand=0.0
             setc(ctx, '#B9835C'); rrect(ctx, 590 + k * 52, 500, 44, 150 - abs(k - 1.5) * 18, 22); ctx.fill()
         setc(ctx, '#A0704E'); rrect(ctx, 540, 420, 70, 150, 34); ctx.fill()           # thumb
         ctx.restore()
+
+
+# ---------------------------------------------------------------- Part 7 additions
+def front_doors_chained(ctx, t, rattle=0.0, figures=0.0):
+    """the school's main entrance from inside: two glass double doors with push bars, daylight outside.
+    Seen THROUGH the glass: a heavy chain wrapped around the outside pull handles + padlock (locked from outside).
+    rattle 0..1 shakes the chain; figures 0..1 = blurred silhouettes standing outside."""
+    vgrad(ctx, 0, 0, W, H, '#1A1F27', '#0B0D11')
+    vgrad(ctx, 0, 1500, W, H - 1500, '#2A2622', '#121010')                 # lobby floor
+    setc(ctx, '#0E1014'); ctx.rectangle(0, 1490, W, 14); ctx.fill()
+    setc(ctx, '#3A3F46'); ctx.rectangle(80, 240, 920, 1260); ctx.fill()      # door frame
+    for x0 in (110, 555):
+        vgrad(ctx, x0, 270, 415, 1220, '#E6EEF5', '#9FB4C6')              # daylight through glass
+        setc(ctx, '#C9D6C0', 0.5); ctx.rectangle(x0, 1050, 415, 440); ctx.fill()
+        setc(ctx, '#8E9AA4', 0.7); ctx.rectangle(x0, 980, 415, 70); ctx.fill()
+        if figures > 0:
+            for k, fx in enumerate((x0 + 110, x0 + 300)):
+                setc(ctx, '#2A2F36', 0.55 * figures)
+                ellipse(ctx, fx, 760 + k * 30, 42, 52); ctx.fill()
+                rrect(ctx, fx - 70, 810 + k * 30, 140, 380, 50); ctx.fill()
+    # outside pull handles + chain + padlock (behind the glass)
+    for hx in (470, 610):
+        setc(ctx, '#7E868F'); rrect(ctx, hx - 14, 700, 28, 360, 12); ctx.fill()
+    sh = rattle * 6 * math.sin(t * 34)
+    for row in range(3):
+        y0 = 800 + row * 70 + sh
+        for k in range(9):
+            x = 420 + k * 30
+            y = y0 + 10 * math.sin(k * 0.8 + row)
+            ctx.save(); ctx.translate(x, y); ctx.rotate(0.5 if k % 2 else -0.4)
+            setc(ctx, '#1A1C20'); ctx.set_line_width(13); ellipse(ctx, 0, 0, 22, 12); ctx.stroke()
+            setc(ctx, '#6E747C'); ctx.set_line_width(7); ellipse(ctx, 0, 0, 22, 12); ctx.stroke()
+            ctx.restore()
+    for k in range(6):
+        y = 1010 + k * 34 + sh
+        ctx.save(); ctx.translate(560 + 4 * math.sin(t * 2 + k), y); ctx.rotate(1.57 if k % 2 else 0)
+        setc(ctx, '#6E747C'); ctx.set_line_width(7); ellipse(ctx, 0, 0, 18, 10); ctx.stroke()
+        ctx.restore()
+    px, py = 560 + 4 * math.sin(t * 2 + 6), 1240 + sh
+    setc(ctx, '#80868D'); ctx.set_line_width(16); ctx.arc(px, py - 30, 40, math.pi, 2 * math.pi); ctx.stroke()
+    setc(ctx, '#A88A40'); rrect(ctx, px - 62, py - 34, 124, 110, 16); ctx.fill()
+    setc(ctx, '#6E5420'); circle(ctx, px, py + 14, 13); ctx.fill(); ctx.rectangle(px - 5, py + 14, 10, 30); ctx.fill()
+    for x0 in (110, 555):                                                 # glass tint + reflection over it all
+        setc(ctx, '#BFD6EA', 0.16); ctx.rectangle(x0, 270, 415, 1220); ctx.fill()
+        g = cairo.LinearGradient(x0, 270, x0 + 415, 1490)
+        g.add_color_stop_rgba(0, 1, 1, 1, 0.14); g.add_color_stop_rgba(0.45, 1, 1, 1, 0.0); g.add_color_stop_rgba(0.55, 1, 1, 1, 0.09)
+        ctx.rectangle(x0, 270, 415, 1220); ctx.set_source(g); ctx.fill()
+        setc(ctx, '#2C3138'); ctx.set_line_width(18); ctx.rectangle(x0, 270, 415, 1220); ctx.stroke()
+    setc(ctx, '#2C3138'); ctx.rectangle(525, 240, 30, 1260); ctx.fill()     # centre mullion
+    setc(ctx, '#0E1014'); rrect(ctx, 430, 130, 220, 90, 10); ctx.fill()     # EXIT sign
+    glow(ctx, 540, 175, 160, '#FF3B30', 0.35)
+    text_c(ctx, 'EXIT', 540, 200, 64, '#FF4A3D', True)
+    for x0 in (130, 575):                                                 # inside push bars (in front of the glass)
+        setc(ctx, '#000000', 0.3); rrect(ctx, x0 + 8, 1335, 375, 46, 20); ctx.fill()
+        setc(ctx, '#B9C0C8'); rrect(ctx, x0, 1320, 375, 46, 20); ctx.fill()
+        setc(ctx, '#7E868F'); rrect(ctx, x0 + 10, 1332, 355, 12, 6); ctx.fill()
+    g = cairo.LinearGradient(0, 1300, 0, H); g.add_color_stop_rgba(0, 0, 0, 0, 0); g.add_color_stop_rgba(1, 0, 0, 0, 0.6)
+    ctx.rectangle(0, 1300, W, H - 1300); ctx.set_source(g); ctx.fill()
+
+def keys_close(ctx, t, grab=0.0, freeze=0.0):
+    """close on the library desk top: Reyes's staff key ring on a lanyard; grab 0..1 = his hand comes down and
+    closes on it (keys lift slightly); freeze = how still everything is (no jingle)."""
+    vgrad(ctx, 0, 0, W, H, '#2C2019', '#140E0A')                         # desk wood fills frame
+    for k in range(9):                                                    # wood grain
+        setc(ctx, '#3A2A1E', 0.5); ctx.set_line_width(4)
+        y = 200 + k * 200
+        ctx.move_to(0, y); ctx.curve_to(300, y + 30, 700, y - 40, W, y + 10); ctx.stroke()
+    glow(ctx, 900, 300, 600, '#9FD3A8', 0.12)                             # phone glow from off-screen
+    g_ = ease(grab)
+    lift = -60 * g_
+    jit = (1 - freeze) * 3 * math.sin(t * 40) * g_
+    kx, ky = 520 + jit, 1080 + lift
+    # lanyard
+    setc(ctx, '#1F4E8C'); ctx.set_line_width(26)
+    ctx.move_to(kx - 20, ky - 40); ctx.curve_to(kx - 200, ky - 300, kx - 520, ky - 200, -40, ky - 420); ctx.stroke()
+    ctx.save(); ctx.translate(kx - 330, ky - 300); ctx.rotate(-0.35)
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(18)
+    setc(ctx, '#FFFFFF', 0.85); ctx.move_to(-60, 6); ctx.show_text('RIDGEVIEW STAFF'); ctx.restore()
+    # ring
+    setc(ctx, '#B9BEC4'); ctx.set_line_width(10); circle(ctx, kx, ky, 54); ctx.stroke()
+    # keys fanned from the ring
+    for k, (ang, ln, col) in enumerate(((0.3, 240, '#D8C27A'), (0.85, 210, '#C9CED6'), (1.4, 260, '#C9CED6'), (2.0, 190, '#D8C27A'))):
+        a = ang + 0.03 * math.sin(t * 9 + k) * (1 - freeze)
+        ctx.save(); ctx.translate(kx + 54 * math.cos(a), ky + 54 * math.sin(a)); ctx.rotate(a)
+        setc(ctx, '#000000', 0.35); rrect(ctx, 8, 10, ln, 46, 12); ctx.fill()
+        setc(ctx, col); circle(ctx, 30, 0, 34); ctx.fill()
+        setc(ctx, '#2C2019'); circle(ctx, 22, 0, 9); ctx.fill()
+        setc(ctx, col); ctx.rectangle(50, -14, ln - 50, 28); ctx.fill()
+        for j in range(4):                                                # teeth
+            ctx.rectangle(ln - 120 + j * 26, 12, 14, 14 + (j * 7) % 12); ctx.fill()
+        ctx.restore()
+    # Reyes's hand coming in from the top
+    if grab > 0:
+        ctx.save(); ctx.translate(0, (1 - g_) * -900)
+        setc(ctx, '#8FB3D9'); rrect(ctx, 380, -200, 300, 760, 110); ctx.fill()          # rolled sleeve
+        setc(ctx, '#7397BD'); rrect(ctx, 380, 470, 300, 70, 30); ctx.fill()             # cuff fold
+        setc(ctx, '#B9835C'); rrect(ctx, 400, 520, 270, 300, 110); ctx.fill()           # back of hand
+        for k in range(4):                                                              # fingers curling over the ring
+            setc(ctx, '#B9835C'); rrect(ctx, 405 + k * 66, 760, 56, 210 - abs(k - 1.5) * 22, 28); ctx.fill()
+            setc(ctx, '#A0704E'); ctx.set_line_width(4); ctx.move_to(415 + k * 66, 880); ctx.line_to(455 + k * 66, 880); ctx.stroke()
+        setc(ctx, '#A0704E'); rrect(ctx, 650, 640, 90, 230, 44); ctx.fill()            # thumb
+        ctx.restore()
+
+def kitchen_doors(ctx, t, eyes=0.0, swing=0.0, light=1.0):
+    """the cafeteria kitchen in the dark: two stainless swinging doors with round porthole windows,
+    'KITCHEN - STAFF ONLY'. swing = tiny sway as if just pushed; eyes 0..1 = white eyes behind the left porthole."""
+    vgrad(ctx, 0, 0, W, H, '#12161C', '#06070A')
+    vgrad(ctx, 0, 1460, W, H - 1460, '#1C1E20', '#0A0B0C')                # tiled floor
+    setc(ctx, '#2A2D30', 0.6); ctx.set_line_width(3)
+    for k in range(12):
+        x = -400 + k * 180
+        ctx.move_to(540 + (x - 540) * 0.3, 1460); ctx.line_to(x, H); ctx.stroke()
+    for k in range(5):
+        y = 1460 + (k + 1) ** 1.6 * 28
+        ctx.move_to(0, y); ctx.line_to(W, y); ctx.stroke()
+    # wall tiles
+    setc(ctx, '#1A1F26'); ctx.rectangle(0, 300, W, 1160); ctx.fill()
+    setc(ctx, '#232A33', 0.7); ctx.set_line_width(2)
+    for k in range(20):
+        ctx.move_to(0, 300 + k * 60); ctx.line_to(W, 300 + k * 60); ctx.stroke()
+    # sign
+    setc(ctx, '#C9CED3', 0.85); rrect(ctx, 290, 330, 500, 110, 12); ctx.fill()
+    text_c(ctx, 'KITCHEN', 540, 390, 52, '#1A1F26', True)
+    text_c(ctx, 'STAFF ONLY', 540, 428, 26, '#B3261E', True)
+    # doors
+    sw = swing * 0.04 * math.sin(t * 3.2)
+    for side in (-1, 1):
+        x0 = 170 if side < 0 else 550
+        ctx.save(); ctx.translate(540, 0); ctx.scale(1 - abs(sw) * (1 if side < 0 else 0.6), 1); ctx.translate(-540, 0)
+        g = cairo.LinearGradient(x0, 0, x0 + 360, 0)
+        g.add_color_stop_rgb(0, 0.42, 0.45, 0.48); g.add_color_stop_rgb(0.5, 0.62, 0.65, 0.68); g.add_color_stop_rgb(1, 0.36, 0.39, 0.42)
+        ctx.rectangle(x0, 480, 360, 990); ctx.set_source(g); ctx.fill()
+        setc(ctx, '#2A2E33'); ctx.set_line_width(8); ctx.rectangle(x0, 480, 360, 990); ctx.stroke()
+        setc(ctx, '#7E858C'); ctx.rectangle(x0 + 20, 1260, 320, 190); ctx.fill()          # kick plate
+        setc(ctx, '#5A6067', 0.6)
+        for k in range(6):
+            ctx.rectangle(x0 + 20, 1270 + k * 30, 320, 3); ctx.fill()
+        # porthole
+        cx, cy = x0 + 180, 720
+        setc(ctx, '#2A2E33'); circle(ctx, cx, cy, 104); ctx.fill()
+        setc(ctx, '#05070A'); circle(ctx, cx, cy, 86); ctx.fill()
+        setc(ctx, '#3A4A58', 0.25 * light); circle(ctx, cx + 10, cy + 10, 70); ctx.fill()
+        if side < 0 and eyes > 0:
+            a = ease(eyes)
+            glow(ctx, cx, cy - 6, 120, '#E9F2FF', 0.25 * a)
+            setc(ctx, '#2A2B2E', 0.9 * a); ellipse(ctx, cx, cy + 20, 70, 86); ctx.fill()   # gray face in the dark
+            for ex in (-26, 26):
+                setc(ctx, '#F4F7FA', a); ellipse(ctx, cx + ex, cy - 6, 15, 10); ctx.fill()
+        setc(ctx, '#FFFFFF', 0.10); ctx.arc(cx, cy, 70, math.pi * 1.1, math.pi * 1.6); ctx.set_line_width(10); ctx.stroke()
+        ctx.restore()
+    # thin line of cold light under the doors
+    glow(ctx, 540, 1470, 380, '#BFD6FF', 0.18 * light)
+    setc(ctx, '#BFD6FF', 0.35 * light); ctx.rectangle(180, 1464, 720, 6); ctx.fill()
+
+def flashback(ctx, t, amt=1.0, label='THIS MORNING  8:51 AM'):
+    """sepia/desaturated memory look + grain + a timestamp tag at the top."""
+    if amt <= 0:
+        return
+    ctx.save()
+    ctx.set_operator(cairo.OPERATOR_HSL_SATURATION); setc(ctx, '#808080', 0.8 * amt); ctx.rectangle(0, 0, W, H); ctx.fill()
+    ctx.set_operator(cairo.OPERATOR_SOFT_LIGHT); setc(ctx, '#C89A5A', 0.55 * amt); ctx.rectangle(0, 0, W, H); ctx.fill()
+    ctx.restore()
+    import random as _r
+    rng = _r.Random(int(t * 24))
+    for _ in range(140):
+        setc(ctx, '#FFFFFF' if rng.random() < 0.5 else '#000000', 0.08 * amt)
+        ctx.rectangle(rng.uniform(0, W), rng.uniform(0, H), 3, 3); ctx.fill()
+    for _ in range(2):
+        x = rng.uniform(0, W); setc(ctx, '#FFFFFF', 0.05 * amt); ctx.rectangle(x, 0, 2, H); ctx.fill()
+    g = cairo.RadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.7)
+    g.add_color_stop_rgba(0, 0, 0, 0, 0); g.add_color_stop_rgba(1, 0.1, 0.06, 0.02, 0.7 * amt)
+    ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+    if label:
+        ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(40)
+        ext = ctx.text_extents(label)
+        setc(ctx, '#000000', 0.55 * amt); rrect(ctx, W / 2 - ext.x_advance / 2 - 30, 150, ext.x_advance + 60, 72, 14); ctx.fill()
+        setc(ctx, '#F1E3C8', amt); ctx.move_to(W / 2 - ext.x_advance / 2, 200); ctx.show_text(label)
