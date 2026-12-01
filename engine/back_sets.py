@@ -181,9 +181,10 @@ def light_level(t, flicker, i=0):
     v = math.sin(t * 37 + i * 1.7) + math.sin(t * 53.1 + i * 2.3) + math.sin(t * 11.3 + i)
     return 1.0 if v > 1.6 * flicker - 0.3 else 0.15
 
-def backrooms_hall(ctx, t, flicker=0.0, end_light=0.0, hall=None, dark=0.0, haze=1.0, out_z=None):
+def backrooms_hall(ctx, t, flicker=0.0, end_light=0.0, hall=None, dark=0.0, haze=1.0, out_z=None, lifted=None):
     """out_z: lights farther than this depth are dead and the corridor beyond it is swallowed by darkness
-    (used for 'the lights go out one by one, coming closer')."""
+    (used for 'the lights go out one by one, coming closer').
+    lifted: [(X centre, Z start, amount 0..1), ...] ceiling tiles pushed up from above (the Crawlers)."""
     h = hall or Hall()
     lv = light_level(t, flicker)
     # back opening (the corridor goes on into gloom)
@@ -233,6 +234,16 @@ def backrooms_hall(ctx, t, flicker=0.0, end_light=0.0, hall=None, dark=0.0, haze
     if end_light > 0:
         setc(ctx, '#FFFFFF', end_light); ctx.rectangle(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.fill()
     # fluorescent panels
+    for (lx, lz, amt) in (lifted or ()):                                     # ceiling tiles pushed up from above
+        if amt <= 0:
+            continue
+        x0, x1, z0, z1 = lx - 0.25, lx + 0.25, lz, lz + 0.6
+        setc(ctx, '#0A0805', 0.92)
+        h.quad(ctx, [(x0, YC, z0), (x1, YC, z0), (x1, YC, z0 + 0.6 * min(1, amt)), (x0, YC, z0 + 0.6 * min(1, amt))]); ctx.fill()
+        setc(ctx, '#E9E0B0')                                                # the tile itself, tipped up
+        h.quad(ctx, [(x0, YC + 0.05 * amt, z0 + 0.06), (x1, YC + 0.05 * amt, z0 + 0.06), (x1, YC, z1), (x0, YC, z1)]); ctx.fill()
+        setc(ctx, '#0A0805', 0.5); ctx.set_line_width(2)
+        h.quad(ctx, [(x0, YC + 0.05 * amt, z0 + 0.06), (x1, YC + 0.05 * amt, z0 + 0.06), (x1, YC, z1), (x0, YC, z1)]); ctx.stroke()
     if out_z is not None and out_z < ZF:
         for k in range(6):                                                  # feathered edge of the darkness
             z = max(out_z - 0.9 + k * 0.18, ZN + 0.01)
@@ -569,3 +580,161 @@ def hand_over_mouth(ctx, hx, hy, s, from_side=-1, look='leo_b'):
         setc(ctx, skin); rrect(ctx, lo, fy - 6 * s, hi - lo, 12 * s, 6 * s); ctx.fill()
     setc(ctx, dark); ellipse(ctx, back[0] - from_side * 4 * s, my - 30 * s, 13 * s, 17 * s); ctx.fill()   # thumb
     setc(ctx, skin); ellipse(ctx, back[0] - from_side * 4 * s, my - 30 * s, 11 * s, 15 * s); ctx.fill()
+
+
+# ---------------------------------------------------------------- Part 3+: vending machine, bottles, the ceiling, Crawlers
+COLD = '#BFE6FF'
+
+def draw_bottle(ctx, x, y, s=1.0, rot=0.0, fill=0.85):
+    """unlabeled plastic water bottle, centre (x, y), ~260 px tall at s=1, upright when rot=0."""
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s)
+    setc(ctx, '#2E6C8C'); rrect(ctx, -22, -138, 44, 26, 6); ctx.fill()                  # cap
+    setc(ctx, '#245570')
+    for k in range(5):
+        ctx.rectangle(-20 + k * 9, -136, 3, 22); ctx.fill()
+    setc(ctx, '#CFEAF5', 0.55)                                                          # neck + shoulders
+    poly(ctx, [(-20, -112), (20, -112), (52, -62), (52, 110), (-52, 110), (-52, -62)]); ctx.fill()
+    wl = 110 - 220 * fill                                                               # water inside
+    setc(ctx, '#7FC3E0', 0.55); ctx.rectangle(-48, max(wl, -60), 96, 110 - max(wl, -60)); ctx.fill()
+    setc(ctx, '#A7D8EC', 0.6)
+    for yy in (-30, 20, 70):                                                            # moulded ridges
+        ctx.rectangle(-52, yy, 104, 6); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.7); rrect(ctx, -38, -50, 12, 140, 6); ctx.fill()            # highlight
+    setc(ctx, '#FFFFFF', 0.35); ctx.set_line_width(3)
+    poly(ctx, [(-20, -112), (20, -112), (52, -62), (52, 110), (-52, 110), (-52, -62)]); ctx.stroke()
+    ctx.restore()
+
+def vending_machine(ctx, x, y, s, t, drop=None, flicker=0.0, keypad_dead=True):
+    """tall glowing vending machine, top-left at (x, y), 560 x 1160 px at s=1. Every slot: the same unlabeled water.
+    drop: None or 0..1 progress of one bottle (row 3, col 2) tipping off its coil and falling into the tray."""
+    lv = light_level(t, flicker, 5)
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    setc(ctx, '#000000', 0.35); ellipse(ctx, 280, 1170, 330, 26); ctx.fill()
+    setc(ctx, '#2C3238'); rrect(ctx, 0, 0, 560, 1160, 18); ctx.fill()                  # cabinet
+    setc(ctx, '#3A424A'); rrect(ctx, 14, 14, 532, 1132, 14); ctx.fill()
+    setc(ctx, '#1C2126'); rrect(ctx, 30, 40, 378, 820, 10); ctx.fill()                 # glass window
+    gx, gy, gw, gh = 44, 54, 350, 792
+    vgrad(ctx, gx, gy, gw, gh, '#D8F2FF' if lv > 0.5 else '#55646E', '#9FC8DE' if lv > 0.5 else '#3A4650')
+    rows, cols = 5, 4
+    cw, rh = gw / cols, gh / rows
+    for r in range(rows):
+        for c in range(cols):
+            bx, by = gx + cw * (c + 0.5), gy + rh * (r + 1) - 18
+            setc(ctx, '#8A949C'); ctx.set_line_width(5)                               # coil
+            for k in range(5):
+                ctx.arc(bx - 30 + k * 15, by + 4, 8, 0, math.pi); ctx.stroke(); ctx.new_path()
+            if drop is not None and (r, c) == (2, 1):
+                continue
+            draw_bottle(ctx, bx, by - 64, 0.5)
+        setc(ctx, '#5E6A72'); ctx.rectangle(gx, gy + rh * (r + 1) - 10, gw, 8); ctx.fill()           # shelf lip
+        for c in range(cols):                                                          # blank price tags
+            setc(ctx, '#F4F4F0'); rrect(ctx, gx + cw * c + 18, gy + rh * (r + 1) - 6, cw - 36, 18, 3); ctx.fill()
+            setc(ctx, '#B8B8B0'); ctx.rectangle(gx + cw * c + cw / 2 - 10, gy + rh * (r + 1) + 2, 20, 3); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.18)                                                        # glass reflections
+    poly(ctx, [(gx + 40, gy), (gx + 120, gy), (gx + 20, gy + gh), (gx - 60, gy + gh)]); ctx.fill()
+    poly(ctx, [(gx + 200, gy), (gx + 230, gy), (gx + 130, gy + gh), (gx + 100, gy + gh)]); ctx.fill()
+    # control panel: dead keypad, empty coin display
+    setc(ctx, '#23292E'); rrect(ctx, 424, 60, 108, 790, 10); ctx.fill()
+    setc(ctx, '#0E1A14'); rrect(ctx, 436, 80, 84, 52, 6); ctx.fill()
+    setc(ctx, '#3BFF8A', 0.25 + 0.15 * (lv > 0.5)); text_at(ctx, '- -', 478, 118, 34, '#3BFF8A', a=0.35)
+    for k in range(12):
+        bx, by = 446 + (k % 3) * 26, 170 + (k // 3) * 34
+        setc(ctx, '#4A535B'); rrect(ctx, bx, by, 20, 24, 4); ctx.fill()
+    setc(ctx, '#111518'); rrect(ctx, 458, 340, 40, 70, 6); ctx.fill()                  # coin slot
+    setc(ctx, '#000000'); ctx.rectangle(474, 352, 8, 46); ctx.fill()
+    # pickup tray
+    setc(ctx, '#15191C'); rrect(ctx, 60, 900, 440, 170, 14); ctx.fill()
+    setc(ctx, '#252B30'); rrect(ctx, 72, 912, 416, 60, 8); ctx.fill()
+    if drop is not None:
+        bx0, by0 = gx + cw * 1.5, gy + rh * 3 - 18 - 64
+        if drop < 0.35:                                                                # creeping forward on the coil
+            draw_bottle(ctx, bx0, by0 + 6 * math.sin(drop * 60) * (drop > 0.1), 0.5 * (1 + 0.15 * drop / 0.35))
+        elif drop < 0.75:                                                              # falling
+            k = (drop - 0.35) / 0.4
+            draw_bottle(ctx, bx0 + 10 * k, lerp(by0, 1000, k * k), 0.55, rot=k * 2.2)
+        else:                                                                          # lying in the tray, half seen
+            ctx.save(); rrect(ctx, 60, 900, 440, 170, 14); ctx.clip()
+            draw_bottle(ctx, 280, 1035, 0.62, rot=math.pi / 2); ctx.restore()
+    setc(ctx, '#3A424A'); rrect(ctx, 60, 972, 440, 30, 6); ctx.fill()                  # tray flap
+    ctx.restore()
+    if lv > 0.5:
+        glow(ctx, x + 220 * s, y + 450 * s, 700 * s, COLD, 0.1)
+
+def vending_scene(ctx, t, s=1.0, cx=540, floor_y=1560, drop=None, flicker=0.0, dark=0.35):
+    """the machine standing against a yellow wall in a dim dead-end, throwing cold light on the carpet."""
+    backrooms_wall(ctx, t, flicker=flicker * 0.5, stain=True)
+    setc(ctx, '#0B0904', dark); ctx.rectangle(0, 0, W, H); ctx.fill()
+    lv = light_level(t, flicker, 5)
+    if lv > 0.5:
+        glow(ctx, cx - 60 * s, floor_y - 640 * s, 760 * s, COLD, 0.3)
+        g = cairo.RadialGradient(cx, floor_y + 60, 20, cx, floor_y + 60, 700 * s)
+        g.add_color_stop_rgba(0, 0.75, 0.9, 1, 0.45); g.add_color_stop_rgba(1, 0.75, 0.9, 1, 0)
+        ctx.rectangle(0, floor_y - 40, W, H); ctx.set_source(g); ctx.fill()
+        glow(ctx, cx, floor_y - 600 * s, 900 * s, COLD, 0.22)
+    vending_machine(ctx, cx - 280 * s, floor_y - 1160 * s, s, t, drop=drop, flicker=flicker)
+
+def crawler_legs(ctx, x, y, reach=1.0, n=6, s=1.0, t=0.0, side=1, spread=1.0, col='#16120A'):
+    """thin, many-jointed legs (the Crawlers) feeling their way out of a ceiling gap at (x, y), pointing downward."""
+    for k in range(n):
+        a0 = (k - (n - 1) / 2) * 0.32 * spread
+        tw = math.sin(t * 9 + k * 1.7) * 0.18                                            # twitching
+        L = (70 + 18 * (k % 3)) * s * reach
+        p0 = (x + (k - (n - 1) / 2) * 22 * s, y)
+        p1 = (p0[0] + math.sin(a0 + tw) * L * side, p0[1] + math.cos(a0 + tw) * L * 0.7)
+        p2 = (p1[0] + math.sin(a0 * 1.8 + tw + 0.6 * side) * L * 0.9, p1[1] + math.cos(a0 * 1.8 + tw) * L * 0.9)
+        p3 = (p2[0] + math.sin(a0 * 2.4 - tw) * L * 0.5, p2[1] + math.cos(a0 * 2.4 - tw) * L * 0.5)
+        thick_line(ctx, p0, p1, 9 * s, col); thick_line(ctx, p1, p2, 6 * s, col); thick_line(ctx, p2, p3, 3.5 * s, col)
+        setc(ctx, col); circle(ctx, p1[0], p1[1], 7 * s); ctx.fill(); circle(ctx, p2[0], p2[1], 5 * s); ctx.fill()
+
+TILE = 270
+
+def ceiling_up(ctx, t, lifts=None, ox=0.0, oy=0.0, flicker=0.0, legs=None, dark=0.0):
+    """looking straight up at the drop ceiling: 270 px tiles, fluorescent panels. lifts: {(col, row): amount 0..1}
+    -> that tile is pushed up and shoved aside, showing black above. legs: {(col, row): reach} -> Crawler legs
+    reaching down out of that gap. ox/oy pan the grid."""
+    lv = light_level(t, flicker, 1)
+    vgrad(ctx, 0, 0, W, H, '#E6DDAA', '#D4C88E')
+    c0, r0 = int(math.floor(-ox / TILE)) - 1, int(math.floor(-oy / TILE)) - 1
+    rng = random.Random(5)
+    for r in range(r0, r0 + H // TILE + 3):
+        for c in range(c0, c0 + W // TILE + 3):
+            x, y = c * TILE + ox, r * TILE + oy
+            panel = (c % 3 == 1 and r % 4 == 1)
+            amt = (lifts or {}).get((c, r), 0.0)
+            if panel:
+                setc(ctx, '#FFFDF0' if lv > 0.5 else '#8E875E'); ctx.rectangle(x + 8, y + 8, TILE - 16, TILE * 2 - 16); ctx.fill()
+                setc(ctx, '#D8D2B0', 0.6)
+                for k in range(1, 4):
+                    ctx.rectangle(x + 8 + k * (TILE - 16) / 4, y + 8, 3, TILE * 2 - 16); ctx.fill()
+                continue
+            if panel or (c % 3 == 1 and r % 4 == 2):
+                continue
+            if amt > 0:
+                setc(ctx, '#050403'); ctx.rectangle(x + 2, y + 2, TILE - 4, TILE - 4); ctx.fill()     # black above
+                if legs and (c, r) in legs:
+                    crawler_legs(ctx, x + TILE / 2, y + TILE * 0.15, legs[(c, r)], n=7, s=1.6, t=t, spread=1.3)
+                ctx.save()                                                     # the tile, tipped and shoved aside
+                lf, sl = min(amt, 0.3) / 0.3, max(0.0, amt - 0.3) / 0.7     # first it rises, then it slides away
+                ctx.translate(x + TILE / 2 + 10 * lf + TILE * 0.62 * sl, y + TILE / 2 - 8 * lf - TILE * 0.28 * sl)
+                ctx.rotate(0.03 * lf + 0.12 * sl)
+                ctx.scale(1 - 0.12 * lf - 0.18 * sl, 1 - 0.12 * lf - 0.18 * sl)
+                setc(ctx, '#000000', 0.25); ctx.rectangle(-TILE / 2 + 10, -TILE / 2 + 14, TILE - 6, TILE - 6); ctx.fill()
+                setc(ctx, '#DCD2A0'); ctx.rectangle(-TILE / 2 + 4, -TILE / 2 + 4, TILE - 8, TILE - 8); ctx.fill()
+                ctx.restore()
+                glow(ctx, x + TILE / 2, y + TILE / 2, TILE * 0.9, '#000000', 0.35 * amt)
+            else:
+                setc(ctx, '#DCD2A0'); ctx.rectangle(x + 4, y + 4, TILE - 8, TILE - 8); ctx.fill()
+                for _ in range(10):                                            # pinholes
+                    setc(ctx, '#B8AE7C', 0.5); circle(ctx, x + rng.uniform(20, TILE - 20), y + rng.uniform(20, TILE - 20), 2.5); ctx.fill()
+                if (c * 7 + r * 3) % 5 == 0:
+                    setc(ctx, '#A8925A', 0.25); ellipse(ctx, x + TILE * 0.55, y + TILE * 0.5, 70, 50); ctx.fill()   # water stain
+    setc(ctx, '#A99D63'); ctx.set_line_width(8)                               # T-bar grid
+    for c in range(c0, c0 + W // TILE + 4):
+        ctx.move_to(c * TILE + ox, 0); ctx.line_to(c * TILE + ox, H); ctx.stroke()
+    for r in range(r0, r0 + H // TILE + 4):
+        ctx.move_to(0, r * TILE + oy); ctx.line_to(W, r * TILE + oy); ctx.stroke()
+    if lv > 0.5:
+        glow(ctx, W / 2, H / 2, 900, '#FFF6C8', 0.18)
+    d = max(dark, 0.0 if lv > 0.5 else 0.6)
+    if d > 0:
+        setc(ctx, '#0B0904', d); ctx.rectangle(0, 0, W, H); ctx.fill()
