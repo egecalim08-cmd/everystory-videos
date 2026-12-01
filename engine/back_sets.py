@@ -1323,3 +1323,256 @@ def vhs_overlay(ctx, t, date='JUN 14 1996', clock='3:12 AM', label='PLAY', amt=1
     osd_text(date, 90, 1790, 58 * sc)
     osd_text(clock, 90, 1866, 58 * sc)
     ctx.restore()
+
+# ---------------------------------------------------------------- Part 7: chalk warnings, the stairwell, the corner
+LOOKS['boy_sil'] = dict(SIL, hairstyle='cap')
+CHALK = '#F3F0E4'
+
+def chalk_text(ctx, text, x, y, size, rot=0.0, mess=0.0, seed=1, reveal=1.0, a=0.8, col=CHALK, center=False, sag=0.0):
+    """kid's chalk handwriting (Patrick Hand), letter by letter: mess 0..1 = crooked letters / wandering baseline,
+    sag = baseline drifting down along the line, reveal 0..1 = how much of the line is written so far."""
+    rng = random.Random(seed)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot)
+    ctx.select_font_face('Patrick Hand', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL); ctx.set_font_size(size)
+    total = ctx.text_extents(text).x_advance
+    pen = -total / 2 if center else 0.0
+    n = int(round(len(text) * clamp(reveal)))
+    for i, ch in enumerate(text[:n]):
+        adv = ctx.text_extents(ch).x_advance if ch != ' ' else size * 0.3
+        dy = rng.uniform(-1, 1) * mess * size * 0.12 + sag * size * 0.03 * i
+        r = rng.uniform(-1, 1) * mess * 0.2
+        sc = 1 + rng.uniform(-1, 1) * mess * 0.18
+        if ch != ' ':
+            for pas in range(3):
+                ctx.save(); ctx.translate(pen + rng.uniform(-1.5, 1.5) * size / 60, dy + rng.uniform(-1.5, 1.5) * size / 60)
+                ctx.rotate(r); ctx.scale(sc, sc)
+                ctx.move_to(0, 0); ctx.text_path(ch)
+                setc(ctx, col, a * 0.42); ctx.fill_preserve()
+                ctx.set_line_width(size * 0.018); setc(ctx, col, a * 0.25); ctx.stroke()
+                ctx.restore()
+        pen += adv * sc
+    for k in range(int(len(text[:n]) * 1.5)):                                       # chalk dust under the line
+        setc(ctx, col, a * 0.25 * rng.random())
+        circle(ctx, (-total / 2 if center else 0) + rng.uniform(0, max(1, pen - (-total / 2 if center else 0))),
+               rng.uniform(-size * 0.1, size * 0.35), rng.uniform(1, 3.5) * size / 80); ctx.fill()
+    ctx.restore()
+    return pen
+
+def spot_dark(ctx, x, y, r0, r1, a=0.88):
+    """darkness everywhere except a flashlight spot at (x, y)"""
+    g = cairo.RadialGradient(x, y, r0, x, y, r1)
+    g.add_color_stop_rgba(0, 0.03, 0.025, 0.01, 0.0); g.add_color_stop_rgba(1, 0.03, 0.025, 0.01, a)
+    ctx.rectangle(-W, -H, 3 * W, 3 * H); ctx.set_source(g); ctx.fill()
+
+def chalk_wall(ctx, t, rows, flicker=0.0, spot=None, dark=0.0):
+    """frontal yellow wall covered in chalk rows [(text, x, y, size, rot, mess, seed, reveal, alpha, sag), ...];
+    spot = (x, y, r0, r1, a): the lights are out and only a flashlight circle shows the wall."""
+    backrooms_wall(ctx, t, flicker=0.0, stain=True)
+    for r in rows:
+        txt, x, y, size, rot, mess, seed, rev, al, sag = (tuple(r) + (1.0, 0.8, 0.0))[:10] if len(r) == 7 else r
+        chalk_text(ctx, txt, x, y, size, rot, mess, seed, rev, al, sag=sag)
+    lv = light_level(t, flicker)
+    if spot:
+        spot_dark(ctx, *spot)
+    elif lv < 0.5 or dark > 0:
+        setc(ctx, '#0B0904', max(dark, 0.65 * (lv < 0.5))); ctx.rectangle(-W, -H, 3 * W, 3 * H); ctx.fill()
+
+# chalk on the corridor walls: (side, z0, z1, Y centre, text, seed, mess, rot)
+HALL_CHALK = [(-1, 1.3, 2.3, 0.45, "DON'T ANSWER THE VOICE", 1, 0.2, -0.03), (-1, 1.3, 2.3, -0.05, "DON'T ANSWER", 2, 0.25, 0.04),
+              (-1, 3.4, 6.1, 0.55, "DON'T ANSWER THE VOICE", 3, 0.2, 0.0), (-1, 3.4, 6.1, 0.05, "DON'T ANSWER THE VOICE", 4, 0.3, -0.05),
+              (-1, 3.5, 6.0, -0.4, "DON'T ANSWER THE VOICE", 5, 0.25, 0.03),
+              (-1, 7.0, 10.0, 0.4, "DON'T ANSWER THE VOICE", 6, 0.2, 0.0), (-1, 7.0, 10.0, -0.1, "DON'T ANSWER", 7, 0.3, 0.05),
+              (1, 1.3, 4.1, 0.5, "DON'T ANSWER THE VOICE", 8, 0.2, 0.02), (1, 1.3, 4.1, 0.0, "DON'T ANSWER THE VOICE", 9, 0.3, -0.04),
+              (1, 1.4, 4.0, -0.45, "DON'T ANSWER", 10, 0.25, 0.0),
+              (1, 5.2, 7.9, 0.45, "DON'T ANSWER THE VOICE", 11, 0.2, -0.02), (1, 5.2, 7.9, -0.05, "DON'T ANSWER THE VOICE", 12, 0.3, 0.04),
+              (1, 8.7, 11.0, 0.3, "DON'T ANSWER THE VOICE", 13, 0.2, 0.0)]
+_HALL_CHALK_CACHE = {}
+
+def _chalk_layer(h):
+    key = (h.cx, h.cy, h.f)
+    if key in _HALL_CHALK_CACHE:
+        return _HALL_CHALK_CACHE[key]
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); c = cairo.Context(surf)
+    for (side, z0, z1, yc, txt, seed, mess, rot) in HALL_CHALK:
+        TW, TH, Ly = 1600, 220, 0.42
+        tex = cairo.ImageSurface(cairo.FORMAT_ARGB32, TW, TH); tc = cairo.Context(tex)
+        tc.save(); tc.translate(0, TH / 2); tc.scale(1, 1)
+        tc.select_font_face('Patrick Hand'); tc.set_font_size(150)
+        wpx = tc.text_extents(txt).x_advance
+        tc.translate(TW / 2, 50); tc.scale(min(1.0, (TW - 60) / wpx), 1.0)
+        chalk_text(tc, txt, 0, 0, 150, rot, mess, seed, 1.0, 0.9, center=True)
+        tc.restore()
+        X = XL if side < 0 else XR
+        step = 4
+        for j in range(0, TW, step):
+            u0, u1 = j / TW, (j + step) / TW
+            za = z0 + (u0 if side < 0 else 1 - u0) * (z1 - z0)
+            zb = z0 + (u1 if side < 0 else 1 - u1) * (z1 - z0)
+            xa, xb = h.P(X, 0, za)[0], h.P(X, 0, zb)[0]
+            zm = (za + zb) / 2
+            ytop = h.P(X, yc + Ly / 2, zm)[1]
+            sy = h.f * Ly / TH / zm
+            c.save()
+            c.rectangle(min(xa, xb) - 0.5, ytop, abs(xb - xa) + 1, TH * sy); c.clip()
+            c.translate(min(xa, xb), ytop); c.scale(max(abs(xb - xa), 0.1) / step, sy)
+            c.set_source_surface(tex, -j, 0); c.paint()
+            c.restore()
+    _HALL_CHALK_CACHE[key] = surf
+    return surf
+
+def chalk_hall(ctx, t, flicker=0.0, dark=0.0, hall=None, haze=1.0):
+    """the yellow corridor with chalk warnings written all along both walls"""
+    h = hall or Hall()
+    backrooms_hall(ctx, t, hall=h, haze=haze)
+    ctx.set_source_surface(_chalk_layer(h), 0, 0); ctx.paint_with_alpha(0.85)
+    d = max(dark, (1 - light_level(t, flicker)) * 0.75)
+    if d > 0:
+        setc(ctx, '#0B0904', d); ctx.rectangle(-W, -H, 3 * W, 3 * H); ctx.fill()
+    return h
+
+def underwater_cam(ctx, t, sink=0.0, land=0.0):
+    """under the black water of the drowned office: the camcorder sinks, its red light still burning"""
+    vgrad(ctx, 0, 0, W, H, '#0C2C33', '#020708')
+    for k in range(5):                                                                  # light from the surface
+        x0 = 140 + k * 210 + 30 * math.sin(t * 0.7 + k)
+        g = cairo.LinearGradient(0, 0, 0, 1500)
+        g.add_color_stop_rgba(0, 0.75, 0.9, 0.85, 0.10); g.add_color_stop_rgba(1, 0.75, 0.9, 0.85, 0)
+        poly(ctx, [(x0 - 30, 0), (x0 + 30, 0), (x0 + 120, 1500), (x0 - 60, 1500)]); ctx.set_source(g); ctx.fill()
+    ctx.set_line_width(3)
+    for k in range(6):                                                                  # the rippling surface seen from below
+        setc(ctx, '#9FD4D8', 0.12); ctx.move_to(0, 60 + k * 14)
+        for x in range(0, W + 40, 40):
+            ctx.line_to(x, 60 + k * 14 + 6 * math.sin(x * 0.02 + t * 2 + k))
+        ctx.stroke()
+    setc(ctx, '#03090A'); ctx.rectangle(0, 1720, W, 200); ctx.fill()                   # the office floor, far below
+    for (x, w_) in ((120, 26), (300, 20), (820, 26), (960, 18)):                        # desk + chair legs
+        setc(ctx, '#071214'); ctx.rectangle(x, 1250, w_, 480); ctx.fill()
+    setc(ctx, '#071214'); ctx.rectangle(60, 1230, 340, 40); ctx.fill(); ctx.rectangle(780, 1300, 260, 34); ctx.fill()
+    rng = random.Random(11)
+    for k in range(60):                                                                 # drifting particles
+        px = (rng.uniform(0, W) + t * 8 * rng.uniform(-1, 1)) % W
+        py = (rng.uniform(0, H) - t * 10 * rng.random()) % H
+        setc(ctx, '#B8D8D0', 0.15 * rng.random()); circle(ctx, px, py, rng.uniform(1.5, 4)); ctx.fill()
+    for (px, py, rr) in ((180, 520, 0.4), (860, 880, -0.6), (420, 1380, 0.9)):         # drowned sheets of paper
+        ctx.save(); ctx.translate(px + 10 * math.sin(t * 0.5 + rr), py + 8 * math.sin(t * 0.7 + rr)); ctx.rotate(rr + 0.1 * math.sin(t * 0.6))
+        setc(ctx, '#7E9A96', 0.35); ctx.rectangle(-60, -80, 120, 160); ctx.fill(); ctx.restore()
+    cy = lerp(420, 1600, sink)
+    rot = 0.25 * math.sin(t * 1.1) * (1 - land) + 0.35 * sink
+    glow(ctx, 540, cy, 520, '#FF2A1F', 0.32)
+    glow(ctx, 540, 1700, 600, '#FF2A1F', 0.12 + 0.15 * sink)
+    draw_camcorder(ctx, 540, cy, 0.85, rot=rot, rec=1.0, lcd_open=False, wet=0.0, t=t)
+    for k in range(14):                                                                 # bubbles streaming up
+        ph = (t * 0.6 + k / 14) % 1
+        bx = 560 + 60 * math.sin(k * 2.1 + t * 2) + (k % 3 - 1) * 30
+        by = cy - 120 - ph * 900
+        ctx.set_line_width(3); setc(ctx, '#CFEFF0', 0.5 * (1 - ph)); circle(ctx, bx, by, 6 + 10 * (k % 4) / 3); ctx.stroke()
+    if land > 0:                                                                        # silt puff on landing
+        for k in range(10):
+            setc(ctx, '#3E5A58', 0.25 * (1 - land) + 0.1); ellipse(ctx, 540 + (k - 5) * 70 * land, 1660 - 20 * math.sin(k), 90 * land + 20, 40 * land + 10); ctx.fill()
+
+ST_X0, ST_Y0, ST_RUN, ST_RISE = -120, 1820, 96, 74       # stairwell: first nosing, step size
+
+def stair_y(x):
+    """walking line up the stairs (smooth, through the middle of the steps)"""
+    return ST_Y0 - ST_RISE * (x - ST_X0) / ST_RUN
+
+def stairwell(ctx, t, water_y=1660, flicker=0.0):
+    """side section of a concrete stairwell rising out of the black water toward a yellow doorway (top right)"""
+    vgrad(ctx, 0, 0, W, H, '#4A4632', '#1E1D16')
+    glow(ctx, 980, 260, 700, '#FFF0B0', 0.35 * light_level(t, flicker))
+    setc(ctx, '#3A3727', 0.6)                                                              # block wall joints
+    for y in range(0, H, 110):
+        ctx.rectangle(0, y, W, 4); ctx.fill()
+        off = 0 if (y // 110) % 2 == 0 else 120
+        for x in range(off, W, 240):
+            ctx.rectangle(x, y, 4, 110); ctx.fill()
+    setc(ctx, '#D9C468'); ctx.rectangle(860, 60, 240, 300); ctx.fill()                   # doorway to the yellow halls
+    glow(ctx, 980, 210, 360, '#FFF6C8', 0.5)
+    setc(ctx, '#2A2820'); ctx.rectangle(840, 40, 20, 330); ctx.fill()
+    steps = []
+    x, y = ST_X0, ST_Y0
+    while x < W + 200:
+        steps.append((x, y)); x += ST_RUN; y -= ST_RISE
+    setc(ctx, '#2C2A21')                                                                   # stair mass
+    pts = [(ST_X0, H + 50)]
+    for (sx, sy) in steps:
+        pts += [(sx, sy), (sx + ST_RUN, sy)]
+    pts += [(steps[-1][0] + ST_RUN, H + 50)]
+    poly(ctx, pts); ctx.fill()
+    for (sx, sy) in steps:
+        setc(ctx, '#6E6A52'); ctx.rectangle(sx, sy, ST_RUN, 8); ctx.fill()                 # worn nosings
+        setc(ctx, '#3C3A2D'); ctx.rectangle(sx, sy + 8, ST_RUN, ST_RISE - 8); ctx.fill()
+    ctx.set_line_width(10); setc(ctx, '#7C6A3A')                                           # handrail
+    ctx.move_to(ST_X0, ST_Y0 - 300); ctx.line_to(W + 200, stair_y(W + 200) - 300); ctx.stroke()
+    ctx.set_line_width(6)
+    for x in range(ST_X0 + 40, W + 100, ST_RUN * 2):
+        ctx.move_to(x, stair_y(x) - 300); ctx.line_to(x, stair_y(x) + ST_RISE * 0.3); ctx.stroke()
+    g = cairo.LinearGradient(0, water_y, 0, H)                                             # the black water at the bottom
+    g.add_color_stop_rgba(0, 0.03, 0.09, 0.1, 0.96); g.add_color_stop_rgba(1, 0.01, 0.02, 0.02, 1)
+    ctx.rectangle(0, water_y, W, H - water_y); ctx.set_source(g); ctx.fill()
+    ctx.set_line_width(4); setc(ctx, '#9FD4D8', 0.35)
+    ctx.move_to(0, water_y)
+    for x in range(0, W + 30, 30):
+        ctx.line_to(x, water_y + 4 * math.sin(x * 0.03 + t * 2))
+    ctx.stroke()
+    glow(ctx, 260, 1840, 300, '#FF2A1F', 0.18 + 0.06 * math.sin(t * 3))                    # the camera's red light, deep down
+
+def draw_chalk_stick(ctx, x, y, s=1.0, ang=0.0):
+    """a short stick of white chalk lying on its side at (x, y), rolled by ang (radians)"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    setc(ctx, '#000000', 0.25); ellipse(ctx, 6, 24, 80, 10); ctx.fill()
+    setc(ctx, '#ECE8DA'); rrect(ctx, -70, -18, 140, 36, 16); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.7); ctx.rectangle(-60, -12 + 8 * math.sin(ang), 120, 6); ctx.fill()       # turning highlight
+    setc(ctx, '#C9C4B2'); ellipse(ctx, 68, 0, 9, 18); ctx.fill()
+    setc(ctx, '#BDB8A6', 0.8)
+    for k in range(3):                                                                     # rolling marks
+        xx = -50 + ((ang * 30 + k * 45) % 120)
+        ctx.rectangle(xx, -16, 3, 32); ctx.fill()
+    ctx.restore()
+
+def hall_corner(ctx, t, shadow=0.0, step=0.0, flicker=0.0, dark=0.0, light=1.0, h=None):
+    """the corridor ends: a wall at ZC, the passage turns right just before it. A flashlight glow comes from around
+    the corner and the shadow of a small boy in a cap stretches out across the floor. step 0..1 = it comes closer."""
+    h = h or Hall()
+    ZC, ZO = 5.0, 3.1
+    chalk_hall(ctx, t, hall=h, haze=0.4)
+    a, b = h.P(XL, YC, ZC), h.P(XR, YF, ZC)                                                # end wall
+    vgrad(ctx, a[0], a[1], b[0] - a[0], b[1] - a[1], '#CDB75B', '#B9A24C')
+    setc(ctx, '#8F7B30', 0.22); ctx.set_line_width(2)
+    for xx in range(int(a[0]), int(b[0]), 18):
+        ctx.move_to(xx, a[1]); ctx.line_to(xx, b[1]); ctx.stroke()
+    setc(ctx, '#9C8638'); ctx.rectangle(a[0], b[1] - 9, b[0] - a[0], 9); ctx.fill()
+    chalk_text(ctx, "DON'T", (a[0] + b[0]) / 2 - 60, (a[1] + b[1]) / 2 - 20, 40, -0.05, 0.4, 21, a=0.8)
+    chalk_text(ctx, "ANSWER", (a[0] + b[0]) / 2 - 70, (a[1] + b[1]) / 2 + 22, 40, 0.06, 0.5, 22, a=0.8)
+    # floor + ceiling between the opening and the end wall were already drawn; now the opening in the right wall
+    fl = light * (0.8 + 0.2 * math.sin(t * 9) * math.sin(t * 5.3))
+    pa = [h.P(XR, YF, ZO), h.P(XR, YC, ZO), h.P(XR, YC, ZC), h.P(XR, YF, ZC)]
+    setc(ctx, '#2A2412'); poly(ctx, pa); ctx.fill()
+    g = cairo.LinearGradient(pa[0][0], 0, pa[2][0], 0)                                     # torchlight inside the passage
+    g.add_color_stop_rgba(0, 1, 0.93, 0.72, 0.25 * fl); g.add_color_stop_rgba(1, 1, 0.95, 0.78, 0.85 * fl)
+    poly(ctx, pa); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#A38F3C'); h.quad(ctx, [(XR, YF, ZO), (XR, YC, ZO), (XR, YC, ZO + 0.1), (XR, YF, ZO + 0.1)]); ctx.fill()
+    sp = [h.P(XR, YF, ZO + 0.1), h.P(XR, YF, ZC - 0.05), h.P(XR - 2.3, YF, ZC - 0.6), h.P(XR - 2.4, YF, ZO - 0.4)]
+    g = cairo.LinearGradient(sp[0][0], 0, sp[3][0], 0)                                     # spilling across the floor
+    g.add_color_stop_rgba(0, 1, 0.96, 0.8, 0.7 * fl); g.add_color_stop_rgba(1, 1, 0.96, 0.8, 0)
+    poly(ctx, sp); ctx.set_source(g); ctx.fill()
+    glow(ctx, *h.P(XR, 0.0, (ZO + ZC) / 2), 160, '#FFF0C0', 0.35 * fl)
+    ew = b[0] - a[0]; eh = b[1] - a[1]
+    g = cairo.RadialGradient(b[0], b[1] - eh * 0.4, 5, b[0], b[1] - eh * 0.4, ew * 0.7)        # torchlight on the end wall
+    g.add_color_stop_rgba(0, 1, 0.95, 0.75, 0.55 * fl); g.add_color_stop_rgba(1, 1, 0.95, 0.75, 0)
+    ctx.rectangle(a[0], a[1], ew, eh); ctx.set_source(g); ctx.fill()
+    if shadow > 0:                                                                         # a small boy's shadow, in a cap
+        sx = b[0] - ew * (0.24 + 0.08 * step)
+        s = eh / 560 * (0.85 + 0.12 * step)
+        ctx.save(); ctx.rectangle(a[0], a[1], ew, eh); ctx.clip()
+        ctx.translate(sx, b[1] - 4); ctx.transform(cairo.Matrix(1, 0, -0.22, 1, 0, 0))
+        ctx.push_group()
+        p = default_pose(); p.update(arm_f=0.1, arm_b=0.1, tilt=0.35 * step)
+        for dx in (-3, 0, 3):
+            draw_character(ctx, dx, 0, s, 'boy_sil', p, facing=0)
+        ctx.pop_group_to_source(); ctx.paint_with_alpha(0.55 * shadow)
+        ctx.restore()
+    d = max(dark, (1 - light_level(t, flicker)) * 0.7)
+    if d > 0:
+        setc(ctx, '#0B0904', d); ctx.rectangle(-W, -H, 3 * W, 3 * H); ctx.fill()
+    return h
