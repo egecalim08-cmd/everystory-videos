@@ -1304,13 +1304,15 @@ def flashback(ctx, t, amt=1.0, label='THIS MORNING  8:51 AM'):
 
 
 # ---------------------------------------------------------------- Part 8 additions
-def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0.0, feet=1.0, phone=0.0):
+def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0.0, feet=1.0, phone=0.0, crouch=0.0):
     """the library's double doors from inside, in the dark. Each door has a tall narrow window onto the hallway
     (cold emergency light). silhouette 0..1 = a woman's shape (shoulder-length hair) standing in the left window;
     twitch 0..1 = sudden small head jerks; lean 0..1 = she moves right up to the glass; eyes 0..1 = white eyes;
     talk 0..1 = sound rings leaking through the gap under the doors; feet 0..1 = two shadows in that light strip.
     phone 0..1 (Part 9) = a ringing phone in the silhouette's hand: its screen glows at hip height in the window,
-    flickering with the ring, and its light pulses under the doors."""
+    flickering with the ring, and its light pulses under the doors.
+    crouch 0..1 (Part 10) = she sinks down out of the window; her fingers' shadow (and the phone's light) reach into
+    the strip of light under the doors."""
     vgrad(ctx, 0, 0, W, H, '#121722', '#07090D')
     vgrad(ctx, 0, 1500, W, H - 1500, '#1E1A17', '#0B0A09')               # carpet
     # wall paneling
@@ -1340,7 +1342,7 @@ def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0
         if twitch > 0:
             ph = (t * 1.7) % 1
             jerk = twitch * (0.32 if ph < 0.06 else (-0.18 if 0.5 < ph < 0.54 else 0.0))
-        cx, cy = wx + ww / 2 + 4, wy + 210 + 40 * ease(lean)
+        cx, cy = wx + ww / 2 + 4, wy + 210 + 40 * ease(lean) + 620 * ease(crouch)
         a = 0.93 * silhouette
         ctx.translate(cx, cy); ctx.scale(sc, sc)
         setc(ctx, '#0B1014', a)
@@ -1384,7 +1386,12 @@ def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0
     glow(ctx, 540, gy + 6, 420, '#CFE6F0', 0.22)
     vgrad(ctx, 160, gy, 760, 12, '#E2EEF4', '#9FB4C0'); ctx.rectangle(160, gy, 760, 12); ctx.fill()
     if phone > 0:
-        glow(ctx, 350, gy + 10, 380, '#BFD6FF', 0.35 * phone * (0.6 + 0.4 * math.sin(t * 9)))
+        glow(ctx, 350, gy + 10, 380 + 200 * crouch, '#BFD6FF', (0.35 + 0.35 * crouch) * phone * (0.6 + 0.4 * math.sin(t * 9)))
+    if crouch > 0.5:                                                           # fingers in the light strip
+        k = ease(prog(crouch, 0.5, 1.0))
+        setc(ctx, '#05070A', 0.95 * k)
+        for i, fx in enumerate((420, 446, 472, 496)):
+            rrect(ctx, fx - 9, gy - 2, 18, 8 + 6 * k + (i % 2) * 3, 6); ctx.fill()
     if feet > 0:
         setc(ctx, '#05070A', 0.95 * feet)
         for fx in (305, 395):
@@ -1665,3 +1672,243 @@ def phone_outgoing(ctx, t, name='Mom', status='calling...', shake=0.0):
     setc(ctx, '#FF3B30'); circle(ctx, ex, ey, 95); ctx.fill()
     _handset(ctx, ex, ey, 1.15, math.pi * 0.75)
     hands(ctx, px, py, pw, ph)
+
+
+# ---------------------------------------------------------------- Part 10 additions
+def _heart(ctx, x, y, s, col, a=1.0):
+    """a small drawn heart (no emoji glyphs)."""
+    setc(ctx, col, a)
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    ctx.move_to(0, 6); ctx.curve_to(-14, -4, -10, -16, 0, -8); ctx.curve_to(10, -16, 14, -4, 0, 6)
+    ctx.close_path(); ctx.fill(); ctx.restore()
+
+def _missed_screen(ctx, x, y, w, h, s=1.0, hl=0.0, time_str='10:35'):
+    """a phone's lock screen (drawn in a w x h box at x,y): clock + 'Missed Call / Sweetie' banner.
+    hl 0..1 = red highlight box around 'Sweetie'."""
+    g = cairo.LinearGradient(0, y, 0, y + h)
+    g.add_color_stop_rgb(0, 0.30, 0.22, 0.32); g.add_color_stop_rgb(1, 0.08, 0.07, 0.12)
+    rrect(ctx, x, y, w, h, 36 * s); ctx.set_source(g); ctx.fill()
+    text_c(ctx, time_str, x + w / 2, y + h * 0.22, 92 * s, '#FFFFFF', True, 0.95)
+    bx, by, bw, bh = x + 18 * s, y + h * 0.33, w - 36 * s, 120 * s
+    setc(ctx, '#3A3F4C', 0.95); rrect(ctx, bx, by, bw, bh, 26 * s); ctx.fill()
+    setc(ctx, '#34C759'); rrect(ctx, bx + 16 * s, by + 18 * s, 34 * s, 34 * s, 9 * s); ctx.fill()
+    _handset(ctx, bx + 33 * s, by + 37 * s, 0.32 * s, 0.0)
+    ctx.save(); ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(24 * s); setc(ctx, '#FFFFFF'); ctx.move_to(bx + 62 * s, by + 44 * s); ctx.show_text('Missed Call')
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+    ctx.set_font_size(18 * s); setc(ctx, '#C7C7CC'); ext = ctx.text_extents('now')
+    ctx.move_to(bx + bw - 16 * s - ext.x_advance, by + 42 * s); ctx.show_text('now')
+    ctx.set_font_size(30 * s); ext = ctx.text_extents('Sweetie')
+    tx, ty = bx + 18 * s, by + 92 * s
+    if hl > 0:
+        setc(ctx, '#FF3B30', 0.35 * hl); rrect(ctx, tx - 8 * s, ty - 30 * s, ext.x_advance + 54 * s, 42 * s, 10 * s); ctx.fill()
+        setc(ctx, '#FF3B30', hl); ctx.set_line_width(4 * s); rrect(ctx, tx - 8 * s, ty - 30 * s, ext.x_advance + 54 * s, 42 * s, 10 * s); ctx.stroke()
+    setc(ctx, '#FFFFFF'); ctx.move_to(tx, ty); ctx.show_text('Sweetie')
+    ctx.restore()
+    _heart(ctx, tx + ext.x_advance + 22 * s, ty - 10 * s, 1.0 * s, '#FF375F')
+
+def glass_phone(ctx, t, press=1.0, hl=0.0, eyes=0.6, fog=0.0):
+    """close on the library door's narrow window: a grey hand presses a lit phone flat against the wired glass.
+    The screen shows 'Missed Call — Sweetie'. Behind it, out of focus, her shape and two white eyes.
+    press 0..1 = the phone comes up to the glass; hl = red box around 'Sweetie'; fog = breath fog on the glass."""
+    vgrad(ctx, 0, 0, W, H, '#5E7B88', '#22323B')                               # hallway light behind
+    glow(ctx, W / 2, 200, 700, '#CFE6F0', 0.25)
+    setc(ctx, '#0B1014', 0.92)                                                  # her shape, very close behind
+    ellipse(ctx, 560, 640, 330, 400); ctx.fill()
+    rrect(ctx, 120, 900, 880, 1300, 260); ctx.fill()
+    if eyes > 0:
+        for ex in (470, 650):
+            glow(ctx, ex, 560, 120, '#FFFFFF', 0.35 * eyes)
+            setc(ctx, '#F4F7FA', 0.85 * eyes); ellipse(ctx, ex, 560, 30, 18); ctx.fill()
+    pz = ease(press)
+    ctx.save()
+    ctx.translate(540, lerp(1500, 1040, pz)); ctx.rotate(lerp(0.25, -0.04, pz)); s = lerp(0.85, 1.0, pz)
+    ctx.scale(s, s)
+    setc(ctx, '#7E7D79'); rrect(ctx, 60, 60, 260, 520, 110); ctx.fill()                  # her hand, behind the phone
+    setc(ctx, '#6E6D69'); rrect(ctx, 150, 420, 200, 300, 90); ctx.fill()                  # wrist
+    setc(ctx, '#000000', 0.35 * pz); rrect(ctx, -205, -390, 430, 800, 56); ctx.fill()    # contact shadow on the glass
+    setc(ctx, '#0D0F14'); rrect(ctx, -200, -400, 400, 800, 54); ctx.fill()
+    ring = 0.9 + 0.1 * math.sin(t * 7)
+    glow(ctx, 0, 0, 520, '#BFD6FF', 0.25 * ring)
+    _missed_screen(ctx, -184, -384, 368, 768, 1.0, hl)
+    # fingertips curling over the right edge, thumb over the left edge; pale where they press the glass
+    for k in range(4):
+        fy = 20 + k * 92
+        setc(ctx, '#8C8B87'); rrect(ctx, 168, fy, 90, 70, 32); ctx.fill()
+        setc(ctx, '#5E5D5A'); rrect(ctx, 176, fy + 8, 14, 54, 6); ctx.fill()             # nail, dirty
+        setc(ctx, '#B8B6B0', 0.55 * pz); ellipse(ctx, 214, fy + 35, 26, 22); ctx.fill()
+    setc(ctx, '#8C8B87'); rrect(ctx, -262, 150, 96, 150, 44); ctx.fill()                # thumb
+    setc(ctx, '#5E5D5A'); rrect(ctx, -186, 166, 14, 60, 6); ctx.fill()
+    setc(ctx, '#B8B6B0', 0.55 * pz); ellipse(ctx, -212, 210, 26, 34); ctx.fill()
+    ctx.restore()
+    if fog > 0:
+        g = cairo.RadialGradient(560, 520, 20, 560, 520, 300)
+        g.add_color_stop_rgba(0, 0.9, 0.95, 1, 0.22 * fog); g.add_color_stop_rgba(1, 0.9, 0.95, 1, 0)
+        ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.07); ctx.set_line_width(4)                           # wire mesh in the glass
+    for k in range(-2, 16):
+        ctx.move_to(0, k * 150); ctx.line_to(W, k * 150); ctx.stroke()
+    for k in range(1, 4):
+        ctx.move_to(k * 270, 0); ctx.line_to(k * 270, H); ctx.stroke()
+    g = cairo.LinearGradient(0, 0, W, H)
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.10); g.add_color_stop_rgba(0.45, 1, 1, 1, 0.0); g.add_color_stop_rgba(0.55, 1, 1, 1, 0.07); g.add_color_stop_rgba(0.7, 1, 1, 1, 0)
+    ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#140E09'); ctx.rectangle(0, 0, 60, H); ctx.fill(); ctx.rectangle(W - 60, 0, 60, H); ctx.fill()   # window frame
+
+def _flat_phone(ctx, x, y, rot, s, squash=0.4, lit=1.0):
+    """a phone lying face-up on the floor, seen from low down (squash) or above (squash=1)."""
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, squash); ctx.rotate(rot); ctx.scale(s, s)
+    setc(ctx, '#000000', 0.45); rrect(ctx, -112, -222, 240, 470, 40); ctx.fill()
+    setc(ctx, '#0D0F14'); rrect(ctx, -120, -235, 240, 470, 40); ctx.fill()
+    if lit > 0:
+        glow(ctx, 0, 0, 300, '#BFD6FF', 0.3 * lit)
+        _missed_screen(ctx, -110, -225, 220, 450, 0.6)
+    ctx.restore()
+
+def door_gap_phone(ctx, t, slide=0.0, fingers=1.0):
+    """floor-level, inside the library: the bottom of the doors and the bright gap under them. Grey fingertips push a
+    lit phone through; slide 0..1 = it skids across the carpet toward camera, spinning."""
+    vgrad(ctx, 0, 0, W, 1150, '#2E2218', '#1E160F')                            # door faces
+    setc(ctx, '#140E09'); ctx.rectangle(535, 0, 12, 1150); ctx.fill()
+    setc(ctx, '#3A2C1F'); ctx.set_line_width(10)
+    ctx.rectangle(60, 200, 420, 820); ctx.stroke(); ctx.rectangle(600, 200, 420, 820); ctx.stroke()
+    setc(ctx, '#2A2F36'); ctx.rectangle(0, 1110, W, 40); ctx.fill()           # kick plates
+    gy = 1150
+    vgrad(ctx, 0, gy, W, 46, '#E2EEF4', '#9FB4C0')
+    glow(ctx, W / 2, gy + 20, 650, '#CFE6F0', 0.2)
+    vgrad(ctx, 0, gy + 46, W, H - gy - 46, '#2A2420', '#0D0B0A')               # carpet
+    g = cairo.LinearGradient(0, gy + 46, 0, gy + 600)
+    g.add_color_stop_rgba(0, 0.72, 0.82, 0.9, 0.3); g.add_color_stop_rgba(1, 0.72, 0.82, 0.9, 0)
+    ctx.rectangle(0, gy + 46, W, 560); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#000000', 0.25)
+    for i in range(1, 8):
+        yy = gy + 46 + (i / 8) ** 1.7 * (H - gy - 46); ctx.rectangle(0, yy, W, 3); ctx.fill()
+    if fingers > 0:                                                            # fingertips in the gap
+        setc(ctx, '#8C8B87', fingers)
+        for i, fx in enumerate((440, 490, 540, 588)):
+            rrect(ctx, fx - 20, gy + 6, 40, 34 + (i % 2) * 6, 16); ctx.fill()
+        setc(ctx, '#B8B6B0', 0.7 * fingers)
+        for fx in (440, 490, 540, 588):
+            ellipse(ctx, fx, gy + 32, 11, 6); ctx.fill()
+    e = ease_out(slide)
+    y = lerp(gy + 30, 1720, e); sc = lerp(0.28, 1.25, e); rot = lerp(0.0, 4.6, e)
+    ctx.save(); ctx.rectangle(0, gy + 4, W, H); ctx.clip()
+    glow(ctx, 540, y, 260 * sc + 80, '#BFD6FF', 0.35)
+    _flat_phone(ctx, 540 + 60 * math.sin(e * 3), y, rot, sc, squash=0.38)
+    ctx.restore()
+    if 0.05 < slide < 0.85:                                                    # motion streaks
+        setc(ctx, '#FFFFFF', 0.1)
+        for k in range(5):
+            ctx.rectangle(400 + k * 70, y - 260 * sc, 5, 180 * sc); ctx.fill()
+
+def _carpet(ctx, seed=4):
+    vgrad(ctx, 0, 0, W, H, '#262A33', '#14161B')
+    import random
+    r = random.Random(seed)
+    for _ in range(700):
+        setc(ctx, r.choice(('#2F3440', '#1C1F26', '#353A47')), 0.6)
+        ctx.rectangle(r.uniform(0, W), r.uniform(0, H), r.uniform(4, 10), r.uniform(2, 5)); ctx.fill()
+
+def floor_phone(ctx, t, spin=1.0, sleeve=0.0, lift=0.0):
+    """top-down on the library carpet: the phone spins in from the doors and stops between your sneakers.
+    sleeve 0..1 = Maya's yellow cardigan sleeve (pulled over her hand) reaches in from the left; lift 0..1 = picks it up."""
+    _carpet(ctx)
+    g = cairo.LinearGradient(0, 0, 0, 900)                                     # door light from the top
+    g.add_color_stop_rgba(0, 0.72, 0.82, 0.9, 0.22); g.add_color_stop_rgba(1, 0.72, 0.82, 0.9, 0)
+    ctx.rectangle(0, 0, W, 900); ctx.set_source(g); ctx.fill()
+    # your legs + sneakers at the bottom of frame
+    for sx, tilt in ((330, 0.12), (750, -0.12)):
+        ctx.save(); ctx.translate(sx, 1600); ctx.rotate(tilt)
+        setc(ctx, '#000000', 0.35); ellipse(ctx, 14, 30, 125, 215); ctx.fill()
+        setc(ctx, '#9A9A9A'); ellipse(ctx, 0, 0, 108, 205); ctx.fill()                    # sole edge
+        setc(ctx, '#E4E4E4'); ellipse(ctx, 0, 6, 94, 190); ctx.fill()                     # upper
+        setc(ctx, '#F4F4F4'); ellipse(ctx, 0, -120, 70, 62); ctx.fill()                   # toe cap
+        setc(ctx, '#B03030'); ctx.set_line_width(10); ctx.arc(0, -120, 70, math.pi * 0.15, math.pi * 0.85); ctx.stroke(); ctx.new_path()
+        setc(ctx, '#CFCFCF'); rrect(ctx, -40, -70, 80, 150, 24); ctx.fill()               # tongue
+        setc(ctx, '#3A3A3A'); ctx.set_line_width(7)
+        for k in range(4):                                                                 # criss-cross laces
+            yy = -55 + k * 34
+            ctx.move_to(-42, yy); ctx.line_to(42, yy + 26); ctx.stroke()
+            ctx.move_to(42, yy); ctx.line_to(-42, yy + 26); ctx.stroke()
+        ctx.restore()
+        setc(ctx, '#2C3345'); rrect(ctx, sx - 100, 1720, 200, 400, 70); ctx.fill()        # jeans over the heel
+        setc(ctx, '#232937'); ctx.rectangle(sx - 100, 1720, 200, 18); ctx.fill()          # hem
+    e = ease_out(spin)
+    x = lerp(560, 540, e); y = lerp(-300, 1060, e); rot = lerp(9.0, 0.12, e)
+    lz = ease(lift); s = 1.0 + 0.3 * lz
+    ox, oy = -40 * lz, -60 * lz
+    setc(ctx, '#000000', 0.4); ctx.save(); ctx.translate(x + 20 + 40 * lz, y + 30 + 60 * lz); ctx.rotate(rot)
+    rrect(ctx, -125, -240, 250, 480, 40); ctx.fill(); ctx.restore()
+    glow(ctx, x, y, 420, '#BFD6FF', 0.3)
+    _flat_phone(ctx, x + ox, y + oy, rot, s, squash=1.0)
+    if 0.0 < spin < 0.9:
+        for k in range(1, 4):
+            ctx.save(); ctx.translate(x, y - k * 60); ctx.rotate(rot + k * 0.4)
+            setc(ctx, '#BFD6FF', 0.08); rrect(ctx, -120, -235, 240, 470, 40); ctx.fill(); ctx.restore()
+    if sleeve > 0:
+        sz = ease(sleeve)
+        hx, hy = lerp(-260, x - 70 + ox, sz), lerp(820, y + 60 + oy, sz)
+        ctx.save(); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        setc(ctx, '#C2952E'); ctx.set_line_width(170); ctx.move_to(-300, 700); ctx.line_to(hx, hy); ctx.stroke()
+        setc(ctx, '#E3B23C'); ctx.set_line_width(150); ctx.move_to(-300, 690); ctx.line_to(hx, hy - 8); ctx.stroke()
+        ctx.restore()
+        setc(ctx, '#D7A834'); circle(ctx, hx + 10, hy, 92); ctx.fill()                   # bunched cuff over the hand
+        setc(ctx, '#B5892A'); ctx.set_line_width(6)
+        for k in range(4):
+            ctx.arc(hx + 10, hy, 40 + k * 14, -0.9, 0.9); ctx.stroke(); ctx.new_path()
+
+def gym_entrance(ctx, t, walk=0.0, officer_eyes=0.0, people=True):
+    """outside the gym side doors, grey daylight: a police officer holds one door open onto pitch black; a line of
+    parents walks toward it. The last one (shoulder-length hair, tan coat) is Mom. walk = seconds of walking."""
+    vgrad(ctx, 0, 0, W, 420, '#7F8B96', '#AEB7BE')
+    vgrad(ctx, 0, 380, W, 1180, '#7A4A3A', '#5E3A2E')                          # brick wall
+    setc(ctx, '#4A2E24', 0.6)
+    for k in range(40):
+        yy = 400 + k * 30; ctx.rectangle(0, yy, W, 3); ctx.fill()
+        off = 0 if k % 2 else 45
+        for j in range(13):
+            ctx.rectangle(off + j * 90, yy, 3, 30); ctx.fill()
+    setc(ctx, '#2C2F35'); ctx.rectangle(0, 470, W, 120); ctx.fill()
+    text_c(ctx, 'GYMNASIUM', 540, 560, 84, '#E8E4D8', True, 0.9)
+    # doors: left one closed, right one held open onto black
+    setc(ctx, '#3A3F46'); ctx.rectangle(560, 860, 440, 700); ctx.fill()
+    vgrad(ctx, 580, 880, 200, 680, '#8A929B', '#646C75')
+    setc(ctx, '#2A2F36'); ctx.rectangle(620, 960, 120, 160); ctx.fill()
+    setc(ctx, '#010203'); ctx.rectangle(785, 880, 200, 680); ctx.fill()
+    glow(ctx, 880, 1300, 200, '#5A0000', 0.18)
+    poly(ctx, [(985, 880), (1060, 850), (1060, 1600), (985, 1560)]); vgrad(ctx, 985, 850, 75, 750, '#8A929B', '#5A6169')
+    poly(ctx, [(985, 880), (1060, 850), (1060, 1600), (985, 1560)]); ctx.fill()
+    vgrad(ctx, 0, 1560, W, H - 1560, '#6E7276', '#4A4D51')                     # concrete walk
+    setc(ctx, '#3E4144', 0.6)
+    for k in range(5):
+        ctx.rectangle(0, 1620 + k * 70, W, 3); ctx.fill()
+    # police lights from off-frame left
+    on = (t * 3) % 1 < 0.5
+    glow(ctx, -60, 1100, 700, '#FF2A2A' if on else '#2A6BFF', 0.28)
+    if not people:
+        return
+    parents = [
+        dict(skin='#E2B48E', hair='#5A3A22', hairstyle='short', jacket='#3E5C76', jacket_dark='#324B60', pants='#2A2F3D', shoes='#222', pack=None, hood=False),
+        dict(skin='#8D5A3B', hair='#151010', hairstyle='short', jacket='#6B6F78', jacket_dark='#555963', pants='#22252C', shoes='#222', pack=None, hood=False),
+        dict(skin='#F1C9A5', hair='#C79A4B', hairstyle='long', jacket='#7A4B8C', jacket_dark='#5F3A6E', pants='#30303A', shoes='#333', pack=None, hood=False),
+        dict(skin='#C9946C', hair='#9A9A9A', hairstyle='short', jacket='#4B5D3A', jacket_dark='#3C4B2E', pants='#2B2B33', shoes='#222', pack=None, hood=False, beard=True),
+        LOOKS['mom'],
+    ]
+    for i, lk in enumerate(parents):
+        x = 760 - i * 210 + 60 * walk
+        a = 1 - prog(x, 790, 900)                                              # swallowed by the dark doorway
+        if a <= 0:
+            continue
+        p = walk_pose(walk * 6 + i * 1.3); p.update(look=(1, 0.0))
+        ctx.push_group()
+        draw_character(ctx, x, 1660 + (i % 2) * 20, 0.95, lk, p, facing=1)
+        if a < 1:
+            setc(ctx, '#010203', 1 - a); ctx.set_operator(cairo.OPERATOR_ATOP); ctx.paint(); ctx.set_operator(cairo.OPERATOR_OVER)
+        ctx.pop_group_to_source(); ctx.paint_with_alpha(min(1.0, a * 1.6))
+    off_look = dict(skin='#B9835C' if officer_eyes < 0.5 else '#A9A7A2', hair='#1E1A16', hairstyle='cap', jacket='#1F2A3D',
+                    jacket_dark='#18212F', pants='#1A2030', shoes='#111111', pack=None, hood=False, knocker=officer_eyes >= 0.5)
+    q = default_pose(); q.update(arm_f=1.5, elbow_f=0.3, look=(-1, 0.1), tilt=0.12 if officer_eyes >= 0.5 else 0.0)
+    draw_character(ctx, 930, 1600, 1.05, off_look, q, facing=-1)
+
+LOOKS['mom'] = dict(skin='#C68A5E', hair='#3A271C', hairstyle='long', jacket='#B08A62', jacket_dark='#94724F',
+                    pants='#2E3440', shoes='#3A2E26', pack=None, hood=False)
