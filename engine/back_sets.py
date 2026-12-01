@@ -3,6 +3,8 @@
 Cast: leo_b (12, big brother, narrator), max (7, little brother, carries Rex the toy dinosaur).
 Sets: living_room (+ draw_couch), backrooms_hall (one-point perspective corridor), backrooms_wall, red_door_wall,
 split_bg + split_slab (Part 4 cross-section of two corridors), side_room, vending_scene, ceiling_up,
+cutaway (Part 5 section: corridor over the flooded office, floor sags/collapses), flooded_office (+ Office projection,
+office_phones), desk_phone_close, in_water / draw_flashlight / drips_on (soaked looks: leo_w, max_w),
 (frontal wall: optional hole back home, crayon drawing), walkie_close.
 """
 import math, random, cairo
@@ -847,3 +849,335 @@ def draw_palm(ctx, x, y, s=1.0, flip=1, look='leo_b', press=0.0):
     for fx in (-44, -10, 26):
         ctx.set_line_width(4); ctx.move_to(fx + 10, -40); ctx.line_to(fx + 4, 40); ctx.stroke()  # knuckle tendons
     ctx.restore()
+
+
+# ---------------------------------------------------------------- Part 5+: the flooded office under the carpet
+WATER = '#0E2228'
+LOOKS['leo_w'] = dict(LOOKS['leo_b'], hair='#2E1C10', jacket='#244A63', jacket_dark='#1B3A4F')      # soaked
+LOOKS['max_w'] = dict(LOOKS['max'], hair='#5A361C', jacket='#A23530', jacket_dark='#7E2824')
+
+SLAB_TOP, SLAB_BOT, CUT_WATER = 880, 960, 1440      # cutaway: carpet level, slab underside, water line below
+
+def _sag(x, sag):
+    return sag * 70 * math.sin(math.pi * clamp((x - 90) / 900.0)) if sag > 0 else 0.0
+
+CHUNKS = [(90, 260), (260, 430), (430, 610), (610, 790), (790, 990)]
+
+def cutaway(ctx, t, sag=0.0, collapse=0.0, drips=True, door=True, knock=0.0, splash=0.0):
+    """diagram-like section: the yellow corridor on top (a wall between the brothers, the red door on Max's side),
+    a thin slab of wet carpet + concrete, and under it a pitch-dark office half full of black water.
+    sag 0..1 bends the floor; collapse 0..1 breaks it into chunks that fall into the water."""
+    # ---- lower: the flooded office
+    vgrad(ctx, 0, SLAB_BOT, W, CUT_WATER - SLAB_BOT, '#141A1E', '#0B1013')
+    for k in range(0, W, 160):                                                         # dead ceiling tiles
+        setc(ctx, '#1C2328'); ctx.rectangle(k + 4, SLAB_BOT, 152, 26); ctx.fill()
+    setc(ctx, '#232B31'); poly(ctx, [(640, SLAB_BOT + 26), (800, SLAB_BOT + 26), (770, SLAB_BOT + 150)]); ctx.fill()  # hanging tile
+    for (px, pw, ph) in ((40, 230, 150), (330, 260, 170), (690, 300, 160)):           # cubicle walls + desks
+        setc(ctx, '#1E262C'); ctx.rectangle(px, CUT_WATER - ph, pw, ph); ctx.fill()
+        setc(ctx, '#2A343B'); ctx.rectangle(px, CUT_WATER - ph, pw, 8); ctx.fill()
+        setc(ctx, '#161C20'); ctx.rectangle(px + pw * 0.3, CUT_WATER - ph - 70, 90, 70); ctx.fill()   # monitor
+        on = (t * 1.3 + px * 0.01) % 1 < 0.5
+        setc(ctx, '#FF3B30' if on else '#3A1210', 0.9); circle(ctx, px + pw * 0.75, CUT_WATER - ph - 10, 5); ctx.fill()
+        if on:
+            glow(ctx, px + pw * 0.75, CUT_WATER - ph - 10, 26, '#FF3B30', 0.4)
+    g = cairo.LinearGradient(0, CUT_WATER, 0, H)
+    g.add_color_stop_rgba(0, *hexc('#13323A')); g.add_color_stop_rgba(1, *hexc('#04090B'))
+    ctx.rectangle(0, CUT_WATER, W, H - CUT_WATER); ctx.set_source(g); ctx.fill()
+    for (px, pw) in ((40, 230), (330, 260), (690, 300)):                               # drowned desk legs
+        setc(ctx, '#0C1A1F', 0.8); ctx.rectangle(px + 10, CUT_WATER, 16, 260); ctx.fill(); ctx.rectangle(px + pw - 26, CUT_WATER, 16, 260); ctx.fill()
+    ctx.set_line_width(3); setc(ctx, '#7FB8C4', 0.35)                                   # surface line
+    ctx.move_to(0, CUT_WATER)
+    for x in range(0, W + 20, 20):
+        ctx.line_to(x, CUT_WATER + 3 * math.sin(x * 0.03 + t * 2.0))
+    ctx.stroke()
+    if drips:
+        for i, dx in enumerate((210, 470, 560, 860)):
+            ph = (t * 0.8 + i * 0.37) % 1
+            y = SLAB_BOT + _sag(dx, sag) + ph ** 2 * (CUT_WATER - SLAB_BOT)
+            setc(ctx, '#9FD3DE', 0.7); ellipse(ctx, dx, y, 4, 8); ctx.fill()
+            rp = (t * 0.8 + i * 0.37 + 0.5) % 1                                          # ring from the last drop
+            ctx.set_line_width(2); setc(ctx, '#9FD3DE', 0.5 * (1 - rp)); ellipse(ctx, dx, CUT_WATER + 2, 10 + 60 * rp, 3 + 8 * rp); ctx.stroke()
+    if splash > 0:
+        rng = random.Random(5)
+        for _ in range(40):
+            x0 = rng.uniform(120, 960); vy = rng.uniform(250, 600); vx = rng.uniform(-120, 120)
+            tt = splash * 1.2
+            y = CUT_WATER - vy * tt + 700 * tt * tt
+            if y < CUT_WATER:
+                setc(ctx, '#BFE6EE', 0.7); circle(ctx, x0 + vx * tt, y, rng.uniform(4, 9)); ctx.fill()
+        setc(ctx, '#BFE6EE', 0.4 * (1 - splash)); ctx.rectangle(0, CUT_WATER - 30, W, 40); ctx.fill()
+    # ---- upper: the yellow corridor
+    ctx.save(); ctx.rectangle(0, 0, W, SLAB_TOP + 4); ctx.clip()
+    vgrad(ctx, 0, 0, W, SLAB_TOP, '#DCC86C', '#C9B357')
+    for k in range(0, W + 90, 90):
+        setc(ctx, '#BFA94E', 0.35); ctx.rectangle(k, 120, 30, SLAB_TOP); ctx.fill()
+    vgrad(ctx, 0, 0, W, 120, '#E6DDAA', '#D8CD95')
+    for lx in (120, 700):
+        setc(ctx, '#FFFDF0'); ctx.rectangle(lx, 80, 260, 30); ctx.fill(); glow(ctx, lx + 130, 120, 360, '#FFF6C8', 0.3)
+    setc(ctx, '#A48F3E'); ctx.rectangle(0, SLAB_TOP - 22, W, 22); ctx.fill()
+    if door:
+        sh = (math.sin(t * 90) * 5 * knock, 0)
+        draw_red_door(ctx, 720, 520, 190, SLAB_TOP - 22 - 520, shake=sh, light_under=0.8, t=t)
+    setc(ctx, '#0B0904', 0.3); ctx.rectangle(540, 0, W - 540, SLAB_TOP); ctx.fill()     # Max's side is dimmer
+    ctx.restore()
+    # wall between the brothers (hangs from the corridor ceiling, stays when the floor goes)
+    setc(ctx, '#7C6A2A'); ctx.rectangle(505, 120, 70, SLAB_TOP - 120); ctx.fill()
+    setc(ctx, '#5E5020'); ctx.rectangle(515, 120, 50, SLAB_TOP - 120); ctx.fill()
+    if collapse > 0.3:                                                                  # the black gap where the floor was
+        setc(ctx, '#050403'); ctx.rectangle(90, SLAB_TOP - 2, 900, SLAB_BOT - SLAB_TOP + 4); ctx.fill()
+    elif sag > 0:                                                                       # carpet stretched down into the dip
+        setc(ctx, '#8E7838'); ctx.rectangle(90, SLAB_TOP - 2, 900, 80 * sag); ctx.fill()
+    # ---- the slab (carpet + concrete), sagging / breaking
+    fall = max(0.0, collapse - 0.3) / 0.7
+    for i, (x0, x1) in enumerate(CHUNKS):
+        dy = 1400 * fall * fall * (0.8 + 0.1 * i % 3) + 30 * clamp(collapse / 0.3) * (i % 2)
+        rot = fall * (0.5 if i % 2 else -0.6) * (1 + 0.2 * i)
+        cx = (x0 + x1) / 2
+        ctx.save(); ctx.translate(cx, (SLAB_TOP + SLAB_BOT) / 2 + dy); ctx.rotate(rot); ctx.translate(-cx, -(SLAB_TOP + SLAB_BOT) / 2)
+        top = [(x, SLAB_TOP + _sag(x, sag)) for x in range(int(x0), int(x1) + 1, 10)]
+        bot = [(x, SLAB_BOT + _sag(x, sag)) for x in range(int(x1), int(x0) - 1, -10)]
+        setc(ctx, '#5C5446'); poly(ctx, top + bot); ctx.fill()                         # concrete
+        ctx.save(); poly(ctx, top + bot); ctx.clip()
+        setc(ctx, '#463F33'); ctx.set_line_width(5)
+        for k in range(int(x0) - 80, int(x1) + 80, 30):
+            ctx.move_to(k, SLAB_TOP - 40); ctx.line_to(k + 60, SLAB_BOT + 80); ctx.stroke()
+        setc(ctx, '#8E7838'); ctx.rectangle(x0, SLAB_TOP - 20, x1 - x0, 42 + 70 * sag); ctx.fill()  # wet carpet layer
+        setc(ctx, '#6F5D28', 0.6)
+        for x in range(int(x0), int(x1), 40):
+            ctx.rectangle(x, SLAB_TOP + _sag(x, sag) + 14, 20, 6); ctx.fill()
+        ctx.restore()
+        setc(ctx, '#0E1214', 0.9); ctx.set_line_width(3)                               # underside drip line
+        ctx.move_to(*bot[0])
+        for p in bot[1:]:
+            ctx.line_to(*p)
+        ctx.stroke()
+        ctx.restore()
+    if 0 < collapse < 0.45:                                                             # cracks
+        ctx.set_line_width(4); setc(ctx, '#1A140A', 0.9)
+        for (x0, x1) in CHUNKS[1:]:
+            k = clamp(collapse / 0.3)
+            ctx.move_to(x0, SLAB_TOP + _sag(x0, sag) - 4)
+            ctx.line_to(x0 + 14, SLAB_TOP + 30 * k); ctx.line_to(x0 - 8, SLAB_TOP + 60 * k); ctx.line_to(x0 + 6, SLAB_BOT * k + SLAB_TOP * (1 - k))
+            ctx.stroke()
+    if collapse > 0.3:                                                                  # the hole: corridor light pours down
+        a = clamp((collapse - 0.3) / 0.3)
+        g = cairo.LinearGradient(0, SLAB_TOP, 0, CUT_WATER)
+        g.add_color_stop_rgba(0, 1, 0.95, 0.7, 0.35 * a); g.add_color_stop_rgba(1, 1, 0.95, 0.7, 0.05 * a)
+        poly(ctx, [(90, SLAB_TOP), (990, SLAB_TOP), (1040, CUT_WATER), (40, CUT_WATER)]); ctx.set_source(g); ctx.fill()
+
+
+class Office:
+    """one-point perspective of the flooded office, eye just above the water (a kid treading water)."""
+    def __init__(self, cx=540, cy=760, f=620, eye=0.55):
+        self.cx, self.cy, self.f, self.eye = cx, cy, f, eye
+    def P(self, X, Y, Z):                    # Y = height above the water surface
+        return (self.cx + self.f * X / Z, self.cy - self.f * (Y - self.eye) / Z)
+    def quad(self, ctx, pts3):
+        poly(ctx, [self.P(*p) for p in pts3])
+    def scale(self, Z, h=1.0):
+        return h * self.f / 620 / Z
+
+OX0, OX1, OYC, OZN, OZF = -3.4, 3.4, 1.9, 0.3, 13.0
+O_DESKS = [(-2.9, -1.5, 2.2), (1.2, 2.6, 2.6), (-3.0, -1.6, 4.6), (1.0, 2.4, 5.2), (-2.8, -1.4, 7.4), (1.1, 2.5, 8.0),
+           (-2.6, -1.3, 10.2), (1.0, 2.3, 10.8)]
+O_PAPERS = [(-0.6, 1.4, 0.3), (0.5, 2.0, -0.4), (-1.1, 3.2, 0.8), (0.2, 4.1, 0.1), (0.9, 1.1, 1.2), (-0.3, 6.0, -0.7),
+            (1.3, 3.6, 0.5), (-1.4, 2.4, -0.2)]
+O_HOLE = (-0.3, 3.4)        # (X, Z) of the jagged hole in the ceiling the kids fell through
+
+def office_phones(h=None):
+    """screen position + depth of every desk phone (for emissive LEDs / reflections)."""
+    h = h or Office()
+    out = []
+    for (x0, x1, z) in O_DESKS:
+        X = x1 - 0.35 if x0 < 0 else x0 + 0.35
+        out.append((h.P(X, 0.36, z + 0.25), z))
+    return out
+
+def flooded_office(ctx, t, h=None, beam=None, phones=0.0, wake=None, ripples=(), amb=0.24, shaft=1.0, bob=0.0):
+    """beam = (tip_x, tip_y, angle, spread, length) in screen px (the flashlight); phones 0..1 = ringing LEDs;
+    wake = (X, Z, amt): something moving under the surface toward us; ripples = [(X, Z, phase 0..1)]."""
+    h = h or Office(cy=760 + bob)
+    vgrad(ctx, 0, 0, W, H, '#20292E', '#141A1D')
+    # far wall
+    a, b = h.P(OX0, OYC, OZF), h.P(OX1, 0, OZF)
+    setc(ctx, '#2A3338'); ctx.rectangle(a[0], a[1], b[0] - a[0], b[1] - a[1]); ctx.fill()
+    # ceiling (tiles, some missing)
+    h.quad(ctx, [(OX0, OYC, OZN), (OX1, OYC, OZN), (OX1, OYC, OZF), (OX0, OYC, OZF)]); setc(ctx, '#2C353A'); ctx.fill()
+    ctx.set_line_width(2); setc(ctx, '#1A2125', 0.8)
+    for k in range(9):
+        X = OX0 + k * 0.85
+        p, q = h.P(X, OYC, OZN), h.P(X, OYC, OZF); ctx.move_to(*p); ctx.line_to(*q); ctx.stroke()
+    z = OZN
+    while z < OZF:
+        p, q = h.P(OX0, OYC, z), h.P(OX1, OYC, z); ctx.move_to(*p); ctx.line_to(*q); ctx.stroke(); z += 0.9
+    for (X, Z) in ((1.7, 1.8), (-2.55, 6.3), (0.85, 9.0)):
+        setc(ctx, '#0A0D0F'); h.quad(ctx, [(X, OYC, Z), (X + 0.85, OYC, Z), (X + 0.85, OYC, Z + 0.9), (X, OYC, Z + 0.9)]); ctx.fill()
+    hx, hz = O_HOLE                                                                      # the hole we came through
+    pts = [h.P(hx + 0.9 * math.cos(k * 0.7) * (1 + 0.25 * math.sin(k * 2.3)), OYC, hz + 0.6 * math.sin(k * 0.7) * (1 + 0.2 * math.cos(k * 1.9)))
+           for k in range(9)]
+    setc(ctx, '#E9D98A'); poly(ctx, pts); ctx.fill()
+    # side walls
+    for X in (OX0, OX1):
+        h.quad(ctx, [(X, 0, OZN), (X, OYC, OZN), (X, OYC, OZF), (X, 0, OZF)]); setc(ctx, '#283035'); ctx.fill()
+        setc(ctx, '#1C2226', 0.7); ctx.set_line_width(3)
+        z = OZN
+        while z < OZF:
+            p, q = h.P(X, 0, z), h.P(X, OYC, z); ctx.move_to(*p); ctx.line_to(*q); ctx.stroke(); z += 1.3
+    # the water plane
+    g = cairo.LinearGradient(0, h.P(0, 0, OZF)[1], 0, H)
+    g.add_color_stop_rgba(0, *hexc('#1D3A40')); g.add_color_stop_rgba(1, *hexc('#081315'))
+    h.quad(ctx, [(OX0, 0, OZN), (OX1, 0, OZN), (OX1, 0, OZF), (OX0, 0, OZF)]); ctx.set_source(g); ctx.fill()
+    ctx.set_line_width(2)
+    for k in range(26):                                                                  # small surface swell lines
+        Z = 0.6 + k * 0.48
+        y = h.P(0, 0, Z)[1] + 2 * math.sin(t * 1.4 + k)
+        setc(ctx, '#6FA6B2', 0.08 + 0.06 * math.sin(t + k * 1.3))
+        x0 = h.P(OX0 + 0.3 * math.sin(k * 3.1), 0, Z)[0]; x1 = h.P(OX1, 0, Z)[0]
+        ctx.move_to(x0, y); ctx.line_to(x1, y); ctx.stroke()
+    for (px, pz, rot) in O_PAPERS:                                                       # floating paper
+        c, s_ = math.cos(rot), math.sin(rot)
+        q = [(px + 0.18 * c - 0.13 * s_, 0, pz + 0.18 * s_ + 0.13 * c), (px - 0.18 * c - 0.13 * s_, 0, pz - 0.18 * s_ + 0.13 * c),
+             (px - 0.18 * c + 0.13 * s_, 0, pz - 0.18 * s_ - 0.13 * c), (px + 0.18 * c + 0.13 * s_, 0, pz + 0.18 * s_ - 0.13 * c)]
+        setc(ctx, '#C9D2CF', 0.75); h.quad(ctx, q); ctx.fill()
+    # desks, partitions, chairs, monitors, phones (far to near)
+    for (x0, x1, z) in sorted(O_DESKS, key=lambda d: -d[2]):
+        z1 = z + 0.8
+        setc(ctx, '#39444A'); h.quad(ctx, [(x0, 0.75, z1), (x1, 0.75, z1), (x1, 0, z1), (x0, 0, z1)]); ctx.fill()   # partition
+        setc(ctx, '#4A565C'); h.quad(ctx, [(x0, 0.75, z1), (x1, 0.75, z1), (x1, 0.78, z1 - 0.05), (x0, 0.78, z1 - 0.05)]); ctx.fill()
+        inner = x1 if x0 < 0 else x0
+        setc(ctx, '#323C41'); h.quad(ctx, [(inner, 0.75, z1), (inner, 0, z1), (inner, 0, z), (inner, 0.75, z)]); ctx.fill()  # side panel
+        setc(ctx, '#5B5246'); h.quad(ctx, [(x0, 0.3, z), (x1, 0.3, z), (x1, 0.3, z1 - 0.05), (x0, 0.3, z1 - 0.05)]); ctx.fill()  # desk top
+        setc(ctx, '#463F36'); h.quad(ctx, [(x0, 0.3, z), (x1, 0.3, z), (x1, 0.0, z), (x0, 0.0, z)]); ctx.fill()          # desk front
+        mx = (x0 + x1) / 2 - 0.25
+        setc(ctx, '#C7BFA8'); h.quad(ctx, [(mx, 0.3, z + 0.5), (mx + 0.5, 0.3, z + 0.5), (mx + 0.5, 0.72, z + 0.5), (mx, 0.72, z + 0.5)]); ctx.fill()  # CRT
+        setc(ctx, '#151A1C'); h.quad(ctx, [(mx + 0.05, 0.35, z + 0.49), (mx + 0.45, 0.35, z + 0.49), (mx + 0.45, 0.67, z + 0.49), (mx + 0.05, 0.67, z + 0.49)]); ctx.fill()
+        X = x1 - 0.35 if x0 < 0 else x0 + 0.35                                            # the phone
+        setc(ctx, '#BDB49B'); h.quad(ctx, [(X - 0.12, 0.3, z + 0.18), (X + 0.12, 0.3, z + 0.18), (X + 0.12, 0.38, z + 0.18), (X - 0.12, 0.38, z + 0.18)]); ctx.fill()
+        setc(ctx, '#9E967E'); h.quad(ctx, [(X - 0.13, 0.38, z + 0.2), (X + 0.13, 0.38, z + 0.2), (X + 0.13, 0.42, z + 0.24), (X - 0.13, 0.42, z + 0.24)]); ctx.fill()
+        cxs = (x0 + x1) / 2                                                               # chair back sticking out
+        setc(ctx, '#20272B'); h.quad(ctx, [(cxs - 0.25, 0, z - 0.35), (cxs + 0.25, 0, z - 0.35), (cxs + 0.22, 0.42, z - 0.4), (cxs - 0.22, 0.42, z - 0.4)]); ctx.fill()
+    # darkness: everything is black except the flashlight cone and the yellow shaft from the hole
+    ctx.push_group()
+    setc(ctx, '#020405', 1 - amb); ctx.paint()
+    ctx.set_operator(cairo.OPERATOR_DEST_OUT)
+    if beam:
+        bx, by, ang, spread, ln = beam
+        g = cairo.RadialGradient(bx, by, 0, bx, by, ln)
+        g.add_color_stop_rgba(0, 0, 0, 0, 0.95); g.add_color_stop_rgba(0.7, 0, 0, 0, 0.6); g.add_color_stop_rgba(1, 0, 0, 0, 0)
+        ctx.move_to(bx, by)
+        ctx.line_to(bx + math.cos(ang - spread) * ln, by + math.sin(ang - spread) * ln)
+        ctx.line_to(bx + math.cos(ang + spread) * ln, by + math.sin(ang + spread) * ln)
+        ctx.close_path(); ctx.set_source(g); ctx.fill()
+        g = cairo.RadialGradient(bx, by, 0, bx, by, ln * 0.8)                            # soft halo around the cone
+        g.add_color_stop_rgba(0, 0, 0, 0, 0.35); g.add_color_stop_rgba(1, 0, 0, 0, 0)
+        ctx.move_to(bx, by)
+        ctx.line_to(bx + math.cos(ang - spread * 1.6) * ln, by + math.sin(ang - spread * 1.6) * ln)
+        ctx.line_to(bx + math.cos(ang + spread * 1.6) * ln, by + math.sin(ang + spread * 1.6) * ln)
+        ctx.close_path(); ctx.set_source(g); ctx.fill()
+    if shaft > 0:
+        top = h.P(hx, OYC, hz); bot = h.P(hx, 0, hz)
+        g = cairo.RadialGradient(bot[0], bot[1], 0, bot[0], bot[1], 330)
+        g.add_color_stop_rgba(0, 0, 0, 0, 0.7 * shaft); g.add_color_stop_rgba(1, 0, 0, 0, 0)
+        ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+        g = cairo.LinearGradient(top[0] - 150, 0, top[0] + 150, 0)
+        g.add_color_stop_rgba(0, 0, 0, 0, 0); g.add_color_stop_rgba(0.5, 0, 0, 0, 0.6 * shaft); g.add_color_stop_rgba(1, 0, 0, 0, 0)
+        ctx.rectangle(top[0] - 150, top[1], 300, bot[1] - top[1]); ctx.set_source(g); ctx.fill()
+    ctx.pop_group_to_source(); ctx.paint()
+    if shaft > 0:                                                                         # warm light from the corridor above
+        top = h.P(hx, OYC, hz); bot = h.P(hx, 0, hz)
+        g = cairo.LinearGradient(0, top[1], 0, bot[1])
+        g.add_color_stop_rgba(0, 1, 0.93, 0.6, 0.35 * shaft); g.add_color_stop_rgba(1, 1, 0.93, 0.6, 0.08 * shaft)
+        poly(ctx, [(top[0] - 70, top[1]), (top[0] + 70, top[1]), (bot[0] + 110, bot[1]), (bot[0] - 110, bot[1])]); ctx.set_source(g); ctx.fill()
+        setc(ctx, '#FFE9A0', 0.25 * shaft); ellipse(ctx, bot[0], bot[1], 120, 14); ctx.fill()
+    # emissive: phone LEDs + their reflections
+    for (p, z) in office_phones(h):
+        on = phones > 0 and ((t * 2.2 + z * 0.13) % 1 < 0.55)
+        r = max(3.0, 22 / z)
+        setc(ctx, '#FF3B30' if on else '#3A1210', 0.95); circle(ctx, p[0], p[1], r); ctx.fill()
+        if on:
+            glow(ctx, p[0], p[1], r * 9, '#FF3B30', 0.45 * phones)
+            wy = h.P(0, 0, z + 0.25)[1]
+            g = cairo.LinearGradient(0, wy, 0, wy + 260 / z)
+            g.add_color_stop_rgba(0, 1, 0.25, 0.2, 0.35 * phones); g.add_color_stop_rgba(1, 1, 0.25, 0.2, 0)
+            ctx.rectangle(p[0] - r, wy, 2 * r, 260 / z); ctx.set_source(g); ctx.fill()
+    for (X, Z, ph) in ripples:
+        p = h.P(X, 0, Z); rr = (0.1 + 1.2 * ph) * h.f / Z
+        ctx.set_line_width(3); setc(ctx, '#A8D8E2', 0.45 * (1 - ph))
+        ellipse(ctx, p[0], p[1], rr, rr * 0.12 * (3.0 / Z + 0.5)); ctx.stroke()
+    if wake:
+        X, Z, amt = wake
+        for k in range(1, 9):                                                             # V-shaped wake trailing behind
+            dz = k * 0.45; spread = 0.16 * k
+            for sgn in (-1, 1):
+                p = h.P(X + sgn * spread, 0, Z + dz); q = h.P(X + sgn * (spread + 0.12), 0, Z + dz + 0.4)
+                ctx.set_line_width(max(3.0, 16 / (Z + dz))); setc(ctx, '#B8E4EC', 0.7 * amt * (1 - k / 9))
+                ctx.move_to(*p); ctx.line_to(*q); ctx.stroke()
+        p = h.P(X, 0, Z); rr = 0.32 * h.f / Z
+        setc(ctx, '#B8E4EC', 0.5 * amt); ellipse(ctx, p[0], p[1], rr, rr * 0.2); ctx.fill()             # the bulge of water
+        setc(ctx, '#020405', 0.85 * amt); ellipse(ctx, p[0], p[1] + rr * 0.06, rr * 0.75, rr * 0.1); ctx.fill()  # dark back just under it
+    return h
+
+def in_water(ctx, draw_fn, water_y, t, x, width, ring=True):
+    """draw a figure only above the water line, then a little ring of disturbed water around it."""
+    ctx.save(); ctx.rectangle(0, 0, W, water_y); ctx.clip(); draw_fn(ctx); ctx.restore()
+    if ring:
+        for k in range(2):
+            ph = (t * 0.7 + k * 0.5) % 1
+            ctx.set_line_width(4); setc(ctx, '#A8D8E2', 0.55 * (1 - ph))
+            ellipse(ctx, x, water_y + 4, width * (0.55 + 0.5 * ph), 10 + 22 * ph); ctx.stroke()
+        setc(ctx, '#A8D8E2', 0.5); ctx.set_line_width(5)
+        ctx.move_to(x - width * 0.5, water_y + 2); ctx.curve_to(x - width * 0.2, water_y + 10, x + width * 0.2, water_y + 10, x + width * 0.5, water_y + 2); ctx.stroke()
+
+def draw_flashlight(ctx, x, y, s=1.0, rot=0.0, on=True):
+    """small kid's flashlight held at (x, y), pointing along rot (0 = right)."""
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s)
+    setc(ctx, '#2D3B4A'); rrect(ctx, -60, -15, 90, 30, 10); ctx.fill()
+    setc(ctx, '#3E5266'); rrect(ctx, 26, -22, 34, 44, 8); ctx.fill()
+    setc(ctx, '#FFF7D6' if on else '#6A6A5E'); ellipse(ctx, 60, 0, 6, 18); ctx.fill()
+    ctx.restore()
+    if on:
+        glow(ctx, x + math.cos(rot) * 60 * s, y + math.sin(rot) * 60 * s, 90 * s, '#FFF2C4', 0.6)
+
+def drips_on(ctx, t, pts, s=1.0):
+    """water dripping off a soaked kid: pts = [(x, y_top), ...] spots where drops form and fall."""
+    for i, (x, y) in enumerate(pts):
+        ph = (t * 1.1 + i * 0.41) % 1
+        setc(ctx, '#BFE6EE', 0.75); ellipse(ctx, x, y + ph * ph * 180 * s, 4 * s, 7 * s); ctx.fill()
+
+def desk_phone_close(ctx, t, ring=0.0, water_y=1500, led=1.0):
+    """close-up: a beige office desk phone on a desk whose top is barely above the black water."""
+    vgrad(ctx, 0, 0, W, H, '#0E1416', '#05080A')
+    glow(ctx, 640, 700, 700, '#FFF2C4', 0.12)
+    setc(ctx, '#3B342C'); ctx.rectangle(0, water_y - 220, W, 60); ctx.fill()                 # desk top edge
+    setc(ctx, '#2A251F'); ctx.rectangle(0, water_y - 160, W, 160); ctx.fill()
+    g = cairo.LinearGradient(0, water_y, 0, H)
+    g.add_color_stop_rgba(0, *hexc('#163036')); g.add_color_stop_rgba(1, *hexc('#030708'))
+    ctx.rectangle(0, water_y, W, H - water_y); ctx.set_source(g); ctx.fill()
+    ox = math.sin(t * 60) * 5 * ring
+    cx, base = 540 + ox, water_y - 230
+    setc(ctx, '#000000', 0.35); ellipse(ctx, cx, base + 10, 330, 34); ctx.fill()
+    setc(ctx, '#BDB49B'); poly(ctx, [(cx - 300, base), (cx + 300, base), (cx + 250, base - 220), (cx - 250, base - 220)]); ctx.fill()
+    setc(ctx, '#A39A80'); poly(ctx, [(cx - 250, base - 220), (cx + 250, base - 220), (cx + 230, base - 250), (cx - 230, base - 250)]); ctx.fill()
+    setc(ctx, '#8C846C')
+    for r in range(4):                                                                     # keypad
+        for c in range(3):
+            rrect(ctx, cx - 120 + c * 90, base - 190 + r * 44, 70, 30, 8); ctx.fill()
+    lift = 14 * ring * abs(math.sin(t * 30))
+    ctx.save(); ctx.translate(cx, base - 260 - lift); ctx.rotate(0.03 * ring * math.sin(t * 47))         # the handset
+    setc(ctx, '#CFC6AC'); rrect(ctx, -330, -60, 660, 90, 40); ctx.fill()
+    setc(ctx, '#B4AB90'); rrect(ctx, -360, -80, 150, 130, 50); ctx.fill(); rrect(ctx, 210, -80, 150, 130, 50); ctx.fill()
+    ctx.restore()
+    on = led > 0 and ((t * 2.2) % 1 < 0.55)
+    lx, ly = cx + 200, base - 150
+    setc(ctx, '#FF3B30' if on else '#3A1210'); circle(ctx, lx, ly, 16); ctx.fill()
+    if on:
+        glow(ctx, lx, ly, 140, '#FF3B30', 0.6)
+        g = cairo.LinearGradient(0, water_y, 0, water_y + 300)
+        g.add_color_stop_rgba(0, 1, 0.25, 0.2, 0.3); g.add_color_stop_rgba(1, 1, 0.25, 0.2, 0)
+        ctx.rectangle(lx - 24, water_y, 48, 300); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#C9D2CF', 0.7); poly(ctx, [(120, water_y + 60), (330, water_y + 40), (360, water_y + 80), (150, water_y + 104)]); ctx.fill()  # floating paper
+    ctx.set_line_width(3); setc(ctx, '#7FB8C4', 0.3)
+    ctx.move_to(0, water_y)
+    for x in range(0, W + 20, 20):
+        ctx.line_to(x, water_y + 3 * math.sin(x * 0.02 + t * 2))
+    ctx.stroke()
