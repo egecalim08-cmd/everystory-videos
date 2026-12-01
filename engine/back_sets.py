@@ -1,12 +1,13 @@
 """Sets, cast and props for the Backrooms series (cinematic 2.5D, same engine as Lockdown).
 
 Cast: leo_b (12, big brother, narrator), max (7, little brother, carries Rex the toy dinosaur).
-Sets: living_room (+ draw_couch), backrooms_hall (one-point perspective corridor), backrooms_wall
+Sets: living_room (+ draw_couch), backrooms_hall (one-point perspective corridor), backrooms_wall, red_door_wall,
+split_bg + split_slab (Part 4 cross-section of two corridors), side_room, vending_scene, ceiling_up,
 (frontal wall: optional hole back home, crayon drawing), walkie_close.
 """
 import math, random, cairo
 from engine import *
-from engine import _darken
+from engine import _darken, _arm_points
 
 LOOKS['leo_b'] = dict(skin='#E2AE86', hair='#4A2F1C', hairstyle='messy', jacket='#2F5D7C', jacket_dark='#244A63',
                       pants='#2B2F3A', shoes='#E6E6E6', pack=None, hood=True)
@@ -738,3 +739,111 @@ def ceiling_up(ctx, t, lifts=None, ox=0.0, oy=0.0, flicker=0.0, legs=None, dark=
     d = max(dark, 0.0 if lv > 0.5 else 0.6)
     if d > 0:
         setc(ctx, '#0B0904', d); ctx.rectangle(0, 0, W, H); ctx.fill()
+
+
+# ---------------------------------------------------------------- Part 4+: the red door, split cross-section, hands
+def front_hands(x, fy, s, pose):
+    """hand positions (left, right) of a front-facing draw_character(..., facing=0) with this pose."""
+    p = default_pose(); p.update(pose or {})
+    hip_y = fy - 190 * s + p['bob'] * s
+    top_y = hip_y - 200 * s
+    tw = 128 * s
+    _, hl, _ = _arm_points((x - tw * 0.48, top_y + 30 * s), p['arm_b'], p['elbow_b'], -1, 92 * s, 86 * s)
+    _, hr, _ = _arm_points((x + tw * 0.48, top_y + 30 * s), p['arm_f'], p['elbow_f'], 1, 92 * s, 86 * s)
+    return hl, hr
+
+def draw_red_door(ctx, x, y, w, h, shake=(0.0, 0.0), light_under=1.0, feet=None, t=0.0):
+    """a plain red wooden door that should not be here: frame, six panels, brass knob. (x, y) = top-left of the frame
+    opening; the door bottom sits on y + h. light_under: cold light leaking from the gap under it.
+    feet: list of x offsets (0..1 across the door) where something thin stands on the other side, blocking that light."""
+    sx, sy = shake
+    setc(ctx, '#000000', 0.3); ctx.rectangle(x - 34, y - 34, w + 68, h + 34); ctx.fill()        # frame shadow
+    setc(ctx, '#E9DFC0'); ctx.rectangle(x - 26, y - 26, w + 52, h + 26); ctx.fill()             # white frame
+    setc(ctx, '#C8BC98'); ctx.rectangle(x - 26, y - 26, 8, h + 26); ctx.fill()
+    if light_under > 0:                                                                        # gap under the door
+        setc(ctx, '#050403'); ctx.rectangle(x, y + h - 14, w, 14); ctx.fill()
+        setc(ctx, '#F4FBFF', 0.9 * light_under); ctx.rectangle(x, y + h - 10, w, 10); ctx.fill()
+        for fx in (feet or ()):
+            setc(ctx, '#050403'); ctx.rectangle(x + fx * w - 9, y + h - 12, 18, 12); ctx.fill()
+        g = cairo.LinearGradient(0, y + h, 0, y + h + 260)
+        g.add_color_stop_rgba(0, 0.9, 0.97, 1, 0.35 * light_under); g.add_color_stop_rgba(1, 0.9, 0.97, 1, 0)
+        poly(ctx, [(x, y + h), (x + w, y + h), (x + w + 140, y + h + 260), (x - 140, y + h + 260)]); ctx.set_source(g); ctx.fill()
+        for fx in (feet or ()):                                                                # long thin shadows on our side
+            setc(ctx, '#050403', 0.55 * light_under)
+            poly(ctx, [(x + fx * w - 8, y + h), (x + fx * w + 8, y + h), (x + fx * w + 30 + (fx - 0.5) * 160, y + h + 250),
+                       (x + fx * w + 6 + (fx - 0.5) * 160, y + h + 250)]); ctx.fill()
+    ctx.save(); ctx.translate(sx, sy)
+    vgrad(ctx, x, y, w, h - 12, '#9E2C22', '#7A1F18')                                          # the door leaf
+    setc(ctx, '#6A1A14')
+    pw, ph = (w - 90) / 2, (h - 160) / 3
+    for r in range(3):
+        for c in range(2):
+            px, py = x + 30 + c * (pw + 30), y + 40 + r * (ph + 40)
+            rrect(ctx, px, py, pw, ph, 6); ctx.fill()
+            setc(ctx, '#B23A2E', 0.6); ctx.rectangle(px + 6, py + 6, pw - 12, 6); ctx.fill()
+            setc(ctx, '#6A1A14')
+    setc(ctx, '#FFFFFF', 0.06); ctx.rectangle(x, y, w * 0.18, h - 12); ctx.fill()
+    kx, ky = x + w - 46, y + h * 0.53                                                          # brass knob
+    setc(ctx, '#5A3E12'); circle(ctx, kx, ky, 24); ctx.fill()
+    setc(ctx, '#C99A3A'); circle(ctx, kx, ky, 19); ctx.fill()
+    setc(ctx, '#F2D58A', 0.8); circle(ctx, kx - 6, ky - 6, 6); ctx.fill()
+    ctx.restore()
+
+RED_DOOR = (330, 520, 420, 840)        # red door in red_door_wall: x, y, w, h (bottom on the baseboard, y=1360)
+
+def red_door_wall(ctx, t, knock=0.0, light_under=1.0, feet=None, dark=0.4, flicker=0.0):
+    """a dim dead-end: frontal yellow wall with the red door in the middle. knock 0..1 = how hard it is rattling now."""
+    backrooms_wall(ctx, t, flicker=flicker, stain=True)
+    setc(ctx, '#0B0904', dark); ctx.rectangle(0, 0, W, H); ctx.fill()
+    x, y, w, h = RED_DOOR
+    sh = (math.sin(t * 90) * 7 * knock, math.cos(t * 77) * 3 * knock)
+    draw_red_door(ctx, x, y, w, h, shake=sh, light_under=light_under, feet=feet, t=t)
+    if knock > 0:                                                                              # dust shaken off the frame
+        rng = random.Random(int(t * 12))
+        for _ in range(int(30 * knock)):
+            setc(ctx, '#F2E6B8', 0.5 * knock); circle(ctx, rng.uniform(x - 20, x + w + 20), y - 20 + rng.uniform(0, 300), rng.uniform(1.5, 4)); ctx.fill()
+
+def split_bg(ctx, t, wall_x=540, off_l=0.0, off_r=0.0, dark_r=0.35, door_r=True, flicker_r=0.0):
+    """cross-section: two corridors side by side with one thick wall between them (wall drawn by split_slab).
+    Left = Leo's corridor (lit), right = Max's (dimmer), with the red door on its back wall."""
+    ctx.save(); ctx.rectangle(0, 0, wall_x, H); ctx.clip()
+    ctx.save(); ctx.translate(-260, 0); scroll_wall(ctx, t, off=off_l); ctx.restore()
+    ctx.restore()
+    ctx.save(); ctx.rectangle(wall_x, 0, W - wall_x, H); ctx.clip()
+    ctx.save(); ctx.translate(wall_x - 120, 0); scroll_wall(ctx, t, off=off_r, flicker=flicker_r); ctx.restore()
+    if door_r:
+        draw_red_door(ctx, wall_x + 250, 760, 250, 600, light_under=0.8)
+    setc(ctx, '#0B0904', dark_r); ctx.rectangle(wall_x, 0, W - wall_x, H); ctx.fill()
+    ctx.restore()
+
+def split_slab(ctx, wall_x=540, half=46):
+    """the wall between the brothers, cut open like a diagram: solid face with a darker hatched core."""
+    setc(ctx, '#7C6A2A'); ctx.rectangle(wall_x - half, 0, half * 2, H); ctx.fill()
+    setc(ctx, '#5E5020'); ctx.rectangle(wall_x - half + 10, 0, half * 2 - 20, H); ctx.fill()
+    ctx.save(); ctx.rectangle(wall_x - half + 10, 0, half * 2 - 20, H); ctx.clip()
+    setc(ctx, '#4A3F18'); ctx.set_line_width(5)
+    for k in range(-200, H + 200, 34):
+        ctx.move_to(wall_x - half, k); ctx.line_to(wall_x + half, k + 60); ctx.stroke()
+    ctx.restore()
+    setc(ctx, '#C9B65E', 0.6); ctx.rectangle(wall_x - half, 0, 4, H); ctx.fill(); ctx.rectangle(wall_x + half - 4, 0, 4, H); ctx.fill()
+
+def draw_palm(ctx, x, y, s=1.0, flip=1, look='leo_b', press=0.0):
+    """a kid's open hand pressed flat on a surface, seen from behind (back of the hand), fingers up; sleeve below.
+    press 0..1 squashes the fingers slightly flatter/wider."""
+    lk = LOOKS[look]
+    skin, dark = lk['skin'], _darken(lk['skin'], 0.8)
+    ctx.save(); ctx.translate(x, y); ctx.scale(s * flip * (1 + 0.04 * press), s * (1 - 0.03 * press))
+    thick_line(ctx, (30, 160), (70, 560), 150, lk['jacket'])                                   # forearm + sleeve
+    setc(ctx, lk['jacket_dark']); ellipse(ctx, 34, 190, 82, 34); ctx.fill()
+    for i, (fx, ln, a) in enumerate(((-58, 120, -0.22), (-22, 150, -0.07), (16, 158, 0.05), (52, 132, 0.17))):
+        ex, ey = fx + math.sin(a) * ln, -40 - math.cos(a) * ln
+        thick_line(ctx, (fx, -30), (ex, ey), 36, dark)
+        thick_line(ctx, (fx, -30), (ex, ey), 30, skin)
+        setc(ctx, '#F2D2BC', 0.7); ellipse(ctx, ex, ey + 12, 9, 12); ctx.fill()               # nail
+    thick_line(ctx, (-62, 40), (-128, -26), 38, dark); thick_line(ctx, (-62, 40), (-128, -26), 32, skin)   # thumb
+    setc(ctx, dark); ellipse(ctx, 0, 30, 90, 92); ctx.fill()
+    setc(ctx, skin); ellipse(ctx, 0, 30, 86, 88); ctx.fill()
+    setc(ctx, dark, 0.5)
+    for fx in (-44, -10, 26):
+        ctx.set_line_width(4); ctx.move_to(fx + 10, -40); ctx.line_to(fx + 4, 40); ctx.stroke()  # knuckle tendons
+    ctx.restore()
