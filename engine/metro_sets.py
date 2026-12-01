@@ -1,0 +1,558 @@
+"""Sets, cast and props for the Last Train (metro) series (cinematic 2.5D, same engine as Lockdown/Backrooms).
+
+Cast: you_m (the viewer stand-in, red hoodie, no backpack), draw_seated (any look sitting on a bench, front or
+profile; legs drawn here), draw_passenger (The Passengers: faceless dark riders, head bowed -> lifted, glowing eyes).
+Sets: Car + car_interior (one-point perspective down a subway car; the next car shows through the end-door window),
+bench_wall (elevation of one bench under a black window; reflection layer optional), train_tunnel (exterior side
+view, the lit train racing through the black tunnel), led_sign (amber dot-matrix destination sign),
+ceiling_speaker, metro_phone (lock screen with 'No Service').
+"""
+import math, random
+import numpy as np
+import cairo
+from engine import *
+from engine import _darken
+import lock_sets  # noqa: F401  (registers the Lockdown looks used for ordinary riders)
+
+LOOKS['you_m'] = dict(LOOKS['you'], pack=None)
+NOLEG = (0.0, 0.0, 0.0, 0.0)
+
+SEAT = '#2F5B8A'
+SEAT_D = '#24486E'
+PANEL = '#C7CDC4'
+PANEL_D = '#A9B0A8'
+FLOOR = '#4F555B'
+CHROME = '#B7C1C8'
+GLASS = '#05070A'
+AMBER = '#FFB21E'
+SIGN_RED = '#FF3326'
+
+def light_level(t, flicker, i=0):
+    """1 = on, low = off, for light i under a flicker amount 0..1"""
+    if flicker <= 0:
+        return 1.0
+    v = math.sin(t * 37 + i * 1.7) + math.sin(t * 53.1 + i * 2.3) + math.sin(t * 11.3 + i)
+    return 1.0 if v > 1.6 * flicker - 0.3 else 0.18
+
+def shade(ctx, a, col='#000000'):
+    if a > 0:
+        setc(ctx, col, a); ctx.rectangle(-W, -H, W * 3, H * 3); ctx.fill()
+
+# ---------------------------------------------------------------- figures
+def seated_legs(ctx, x, seat_y, s, look, facing, spread=1.0):
+    """legs of a seated figure. Returns the floor y under the feet."""
+    pants, shoes = look['pants'], look['shoes']
+    if facing == 0:
+        tw = 128 * s
+        for side in (-1, 1):
+            hx = x + side * tw * 0.22
+            kx, ky = x + side * tw * 0.27 * spread, seat_y + 30 * s
+            setc(ctx, pants); ellipse(ctx, (hx + kx) / 2, seat_y + 12 * s, 26 * s, 30 * s); ctx.fill()
+            thick_line(ctx, (kx, ky), (kx + side * 6 * s, ky + 100 * s), 36 * s, pants)
+            setc(ctx, _darken(pants, 1.25)); ellipse(ctx, kx, ky - 4 * s, 22 * s, 16 * s); ctx.fill()     # knees toward us
+            setc(ctx, shoes); ellipse(ctx, kx + side * 8 * s, ky + 106 * s, 24 * s, 13 * s); ctx.fill()
+        return seat_y + 30 * s + 115 * s
+    d = facing
+    hip = (x, seat_y)
+    for k, front in ((-8, False), (8, True)):
+        col = pants if front else _darken(pants, 0.8)
+        hx = x + d * k * s * 0.4
+        knee = (hx + d * 92 * s, seat_y + 6 * s)
+        foot = (knee[0] + d * 10 * s, knee[1] + 96 * s)
+        thick_line(ctx, (hx, seat_y), knee, 40 * s, col)
+        thick_line(ctx, knee, foot, 36 * s, col)
+        setc(ctx, shoes if front else _darken(shoes, 0.8))
+        ellipse(ctx, foot[0] + d * 12 * s, foot[1] + 6 * s, 30 * s, 13 * s); ctx.fill()
+    return seat_y + 6 * s + 96 * s + 16 * s
+
+def draw_seated(ctx, x, seat_y, s, look, pose=None, facing=0, spread=1.0):
+    """a character sitting with the hips on seat_y. Arms/head come from draw_character (legs hidden)."""
+    if isinstance(look, str):
+        look = LOOKS[look]
+    seated_legs(ctx, x, seat_y, s, look, facing, spread)
+    lk = dict(look, pants=NOLEG, shoes=NOLEG)
+    p = default_pose()
+    p.update(arm_f=0.45, elbow_f=-1.0 if facing == 0 else 0.9, arm_b=0.45, elbow_b=-1.0 if facing == 0 else 0.9)
+    if facing == 0:
+        p.update(arm_f=0.25, elbow_f=0.55, arm_b=0.25, elbow_b=0.55)
+    if pose:
+        p.update(pose)
+    return draw_character(ctx, x, seat_y + 190 * s - 14 * s, s, lk, p, facing=facing)
+
+PASSENGER_COLS = ['#1C2128', '#20252C', '#191D23', '#23272E', '#1E2329']
+
+def draw_passenger(ctx, x, seat_y, s, facing=0, lift=0.0, col='#1C2128', eyes=0.0, kind=0, eye_col='#EEF6FF'):
+    """The Passengers: still, faceless riders. lift 0 = head bowed on the chest, 1 = head up looking at you.
+    kind varies the silhouette (0 plain, 1 hood, 2 hat, 3 long hair). eyes 0..1 = pale eyes open (only when lifted)."""
+    dk = _darken(col, 0.8)
+    # legs
+    if facing == 0:
+        tw = 128 * s
+        for side in (-1, 1):
+            kx = x + side * tw * 0.26
+            setc(ctx, dk); ellipse(ctx, x + side * tw * 0.24, seat_y + 12 * s, 26 * s, 30 * s); ctx.fill()
+            thick_line(ctx, (kx, seat_y + 30 * s), (kx, seat_y + 130 * s), 34 * s, dk)
+            setc(ctx, '#0E1014'); ellipse(ctx, kx + side * 6 * s, seat_y + 135 * s, 22 * s, 12 * s); ctx.fill()
+    else:
+        d = facing
+        knee = (x + d * 92 * s, seat_y + 6 * s)
+        thick_line(ctx, (x, seat_y), knee, 40 * s, dk)
+        thick_line(ctx, knee, (knee[0] + d * 6 * s, knee[1] + 96 * s), 34 * s, dk)
+        setc(ctx, '#0E1014'); ellipse(ctx, knee[0] + d * 18 * s, knee[1] + 102 * s, 28 * s, 12 * s); ctx.fill()
+    # torso (hunched forward when the head is down)
+    hunch = (1 - lift)
+    top = seat_y - 200 * s
+    tw = 132 * s
+    ctx.save()
+    if facing == 0:
+        setc(ctx, col)
+        poly(ctx, [(x - tw * 0.5, seat_y + 10 * s), (x - tw * 0.52, top + 40 * s + 16 * s * hunch),
+                   (x - tw * 0.3, top + 6 * s + 14 * s * hunch), (x + tw * 0.3, top + 6 * s + 14 * s * hunch),
+                   (x + tw * 0.52, top + 40 * s + 16 * s * hunch), (x + tw * 0.5, seat_y + 10 * s)])
+        ctx.fill()
+        # arms resting in the lap
+        for side in (-1, 1):
+            sh = (x + side * tw * 0.45, top + 46 * s)
+            el = (x + side * tw * 0.55, seat_y - 40 * s)
+            hd = (x + side * tw * 0.18, seat_y + 8 * s)
+            thick_line(ctx, sh, el, 34 * s, dk); thick_line(ctx, el, hd, 30 * s, dk)
+            setc(ctx, '#2A2E34'); circle(ctx, hd[0], hd[1], 15 * s); ctx.fill()
+        hx = x
+        hy = lerp(top + 34 * s, top - 62 * s, ease(lift))
+    else:
+        d = facing
+        ctx.translate(x, seat_y); ctx.rotate(d * 0.22 * hunch); ctx.translate(-x, -seat_y)
+        setc(ctx, col); rrect(ctx, x - tw / 2, top, tw, 212 * s, 42 * s); ctx.fill()
+        sh = (x + d * 10 * s, top + 40 * s)
+        el = (x + d * 50 * s, seat_y - 30 * s)
+        hd = (x + d * 100 * s, seat_y - 4 * s)
+        thick_line(ctx, sh, el, 34 * s, dk); thick_line(ctx, el, hd, 30 * s, dk)
+        hx = x + d * lerp(52, 8, ease(lift)) * s
+        hy = lerp(top + 30 * s, top - 60 * s, ease(lift))
+    ctx.restore()
+    if facing != 0:
+        # undo the hunch rotation for the head position
+        a = facing * 0.22 * hunch
+        dx, dy = hx - x, hy - seat_y
+        hx, hy = x + dx * math.cos(a) - dy * math.sin(a), seat_y + dx * math.sin(a) + dy * math.cos(a)
+    R = 66 * s
+    hair = '#0C0E11'
+    if kind == 3:                                                   # long hair hangs past the shoulders
+        setc(ctx, hair); rrect(ctx, hx - R * 1.0, hy - R * 0.4, R * 2.0, R * 2.1, R * 0.6); ctx.fill()
+    setc(ctx, _darken(col, 1.15) if lift > 0.5 else hair)
+    ellipse(ctx, hx, hy, R * 0.92, R); ctx.fill()
+    if lift < 0.6:                                                  # bowed: we see the crown of the head
+        setc(ctx, hair, 1.0 - lift)
+        ellipse(ctx, hx, hy - R * 0.1 * (1 - lift), R * 0.95, R * (0.95 - 0.3 * lift)); ctx.fill()
+    else:                                                           # face turned to us: a blank pale-grey face
+        setc(ctx, '#3B4048'); ellipse(ctx, hx, hy + R * 0.08, R * 0.8, R * 0.86); ctx.fill()
+        setc(ctx, hair); ellipse(ctx, hx, hy - R * 0.62, R * 0.95, R * 0.42); ctx.fill()
+    if kind == 1:                                                   # hood
+        setc(ctx, col); ctx.set_line_width(R * 0.32); ellipse(ctx, hx, hy - R * 0.05, R * 1.02, R * 1.08); ctx.stroke()
+    elif kind == 2:                                                 # cap
+        setc(ctx, '#121418'); ellipse(ctx, hx, hy - R * 0.62, R * 0.98, R * 0.44); ctx.fill()
+        rrect(ctx, hx - R * 0.95, hy - R * 0.62, R * 1.9, R * 0.18, R * 0.08); ctx.fill()
+    if eyes > 0 and lift > 0.6:
+        for ex in (hx - R * 0.33, hx + R * 0.33):
+            glow(ctx, ex, hy + R * 0.02, R * 0.9, eye_col, 0.45 * eyes)
+            setc(ctx, eye_col, eyes); ellipse(ctx, ex, hy + R * 0.02, R * 0.15, R * 0.2 * eyes); ctx.fill()
+    return (hx, hy)
+
+# ---------------------------------------------------------------- one-point perspective subway car
+YF, YC = -1.25, 0.95          # floor / ceiling (m, camera eye = 0)
+XW = 1.45                     # side walls
+XS = 0.98                     # bench front edge
+YS = -0.8                     # bench seat top
+YW0, YW1 = -0.25, 0.55        # window bottom / top
+ZE = 17.5                     # end wall
+DOORS = (5.0, 12.5)           # side-door centres
+BENCHES = ((0.3, 4.3), (5.7, 11.8), (13.2, 17.4))
+POLES = (4.35, 5.65, 11.85, 13.15)
+
+class Car:
+    def __init__(self, cx=540, cy=900, f=1050, cz=0.0, camx=0.0, camy=0.0):
+        self.cx, self.cy, self.f, self.cz, self.camx, self.camy = cx, cy, f, cz, camx, camy
+    def P(self, X, Y, Z):
+        z = max(0.05, Z - self.cz)
+        return (self.cx + self.f * (X - self.camx) / z, self.cy - self.f * (Y - self.camy) / z)
+    def quad(self, ctx, pts3):
+        poly(ctx, [self.P(*p) for p in pts3])
+    def scale(self, Z):
+        """engine units per pixel for a figure standing/sitting at depth Z"""
+        return 0.0030 * self.f / max(0.05, Z - self.cz)
+    def near(self, Z):
+        return max(Z, self.cz + 0.35)
+
+def _seg(car, z0, z1):
+    return car.near(z0), car.near(z1)
+
+def car_interior(ctx, t, car=None, flicker=0.0, zoff=0.0, depth=0, dark=0.0, next_fn=None, passengers=(),
+                 tunnel=True, end_door_glow=0.0, sign=None):
+    """the subway car seen down the aisle. zoff shifts the whole car in Z (the next car = zoff ZE + 0.9).
+    next_fn(ctx, t, car) draws extra figures inside the next car (seen through the end-door window).
+    passengers = [(X, Z, facing, lift, eyes, kind)] drawn seated on the benches (dark riders)."""
+    car = car or Car()
+    lv = light_level(t, flicker)
+    def Pz(X, Y, Z):
+        return car.P(X, Y, Z + zoff)
+    def quad(pts):
+        poly(ctx, [Pz(*p) for p in pts])
+    def nz(z):
+        return max(z + zoff, car.cz + 0.35) - zoff
+    if depth == 0:
+        vgrad(ctx, 0, 0, W, H, '#0B0E12', '#07090C')
+    # --- end wall + end door
+    quad([(-XW, YF, ZE), (XW, YF, ZE), (XW, YC, ZE), (-XW, YC, ZE)]); setc(ctx, PANEL_D); ctx.fill()
+    quad([(-0.42, YF, ZE), (0.42, YF, ZE), (0.42, 0.62, ZE), (-0.42, 0.62, ZE)]); setc(ctx, '#8E979C'); ctx.fill()
+    win = [(-0.26, -0.15, ZE), (0.26, -0.15, ZE), (0.26, 0.48, ZE), (-0.26, 0.48, ZE)]
+    if depth == 0:
+        ctx.save(); quad(win); ctx.clip()
+        setc(ctx, '#020304'); ctx.paint()
+        car_interior(ctx, t, car, flicker=flicker, zoff=zoff + ZE + 0.9, depth=1, next_fn=next_fn, tunnel=tunnel)
+        if next_fn:
+            next_fn(ctx, t, car, zoff + ZE + 0.9)
+        ctx.restore()
+    else:
+        quad(win); setc(ctx, '#020304'); ctx.fill()
+    quad(win); setc(ctx, '#5E676C'); ctx.set_line_width(max(1.5, car.f * 0.025 / max(0.3, ZE + zoff - car.cz))); ctx.stroke()
+    if end_door_glow > 0:
+        x0, y0 = Pz(0, 0.15, ZE); glow(ctx, x0, y0, 300, '#BFD6FF', end_door_glow)
+    # sign above the end door
+    if depth == 0:
+        quad([(-0.55, 0.68, ZE), (0.55, 0.68, ZE), (0.55, 0.88, ZE), (-0.55, 0.88, ZE)]); setc(ctx, '#15171A'); ctx.fill()
+        if sign:
+            a, b = Pz(-0.5, 0.86, ZE), Pz(0.5, 0.70, ZE)
+            led_text(ctx, sign[0], a[0], a[1], b[0] - a[0], (b[1] - a[1]) * 0.5, AMBER, t=t)
+            if len(sign) > 1 and sign[1]:
+                led_text(ctx, sign[1], a[0], a[1] + (b[1] - a[1]) * 0.5, b[0] - a[0], (b[1] - a[1]) * 0.5, SIGN_RED, t=t)
+    # --- ceiling (with the cove where it meets the walls)
+    for side in (-1, 1):
+        quad([(side * XW, 0.62, nz(0)), (side * XW, 0.62, ZE), (side * 1.05, YC, ZE), (side * 1.05, YC, nz(0))])
+        setc(ctx, '#B9C0B8'); ctx.fill()
+    quad([(-1.05, YC, nz(0)), (1.05, YC, nz(0)), (1.05, YC, ZE), (-1.05, YC, ZE)]); setc(ctx, '#C6CCC3'); ctx.fill()
+    for side in (-1, 1):                                            # fluorescent strips
+        for k in range(8):
+            z0, z1 = 0.6 + k * 2.15, 0.6 + k * 2.15 + 1.8
+            if z1 + zoff < car.cz + 0.35:
+                continue
+            lk = light_level(t, flicker, k + (3 if side > 0 else 0)) if flicker > 0 else 1.0
+            quad([(side * 0.32, YC, nz(z0)), (side * 0.62, YC, nz(z0)), (side * 0.62, YC, nz(z1)), (side * 0.32, YC, nz(z1))])
+            setc(ctx, '#F2FFF0' if lk > 0.5 else '#5E625C'); ctx.fill()
+    # --- floor
+    g = cairo.LinearGradient(0, Pz(0, YF, ZE)[1], 0, H)
+    g.add_color_stop_rgba(0, *hexc('#5A6066')); g.add_color_stop_rgba(1, *hexc('#40454A'))
+    quad([(-XW, YF, nz(0)), (XW, YF, nz(0)), (XW, YF, ZE), (-XW, YF, ZE)]); ctx.set_source(g); ctx.fill()
+    for k in range(0, 18):                                          # floor seams
+        z = k * 1.0 + 0.5
+        if z + zoff < car.cz + 0.4:
+            continue
+        a, b = Pz(-XW, YF, z), Pz(XW, YF, z)
+        setc(ctx, '#3A3F44', 0.5); ctx.set_line_width(1.5); ctx.move_to(*a); ctx.line_to(*b); ctx.stroke()
+    # --- side walls, windows, doors, benches (far to near)
+    for side in (-1, 1):
+        X = side * XW
+        quad([(X, YF, nz(0)), (X, YF, ZE), (X, 0.62, ZE), (X, 0.62, nz(0))]); setc(ctx, PANEL); ctx.fill()
+        for (b0, b1) in reversed(BENCHES):
+            # windows above the bench, two per bench
+            n = 2 if b1 - b0 > 5 else 1
+            for k in range(n):
+                w0 = b0 + (b1 - b0) * k / n + 0.25; w1 = b0 + (b1 - b0) * (k + 1) / n - 0.25
+                if w1 + zoff < car.cz + 0.4:
+                    continue
+                pts = [(X, YW0, nz(w0)), (X, YW0, nz(w1)), (X, YW1, nz(w1)), (X, YW1, nz(w0))]
+                quad(pts); setc(ctx, '#7E878C'); ctx.set_line_width(max(2, car.f * 0.05 / max(0.4, w0 + zoff - car.cz))); ctx.stroke_preserve()
+                setc(ctx, GLASS); ctx.fill()
+                if tunnel:
+                    ctx.save(); quad(pts); ctx.clip()
+                    for j in range(6):                              # tunnel lamps sliding past outside
+                        zz = ((j * 3.1 - t * 14.0) % 18.6) + w0 - 2
+                        if w0 - 0.2 < zz < w1 + 1.5:
+                            p0 = Pz(X + side * 0.9, 0.12, max(zz, car.cz - zoff + 0.4)); p1 = Pz(X + side * 0.9, 0.12, max(zz + 1.4, car.cz - zoff + 0.45))
+                            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+                            lw = max(2, car.f * 0.05 / max(0.4, zz + zoff - car.cz))
+                            setc(ctx, '#FFE9B8', 0.85 * (1 - dark)); ctx.set_line_width(lw)
+                            ctx.move_to(*p0); ctx.line_to(*p1); ctx.stroke()
+                            glow(ctx, p0[0], p0[1], lw * 5, '#FFD98A', 0.35)
+                    ctx.restore()
+            # bench: top, front face, end partitions
+            z0, z1 = nz(b0), nz(b1)
+            if b1 + zoff < car.cz + 0.36:
+                continue
+            quad([(X, YS + 0.05, z0), (X, YS + 0.05, z1), (X, YW0 - 0.05, z1), (X, YW0 - 0.05, z0)]); setc(ctx, SEAT_D); ctx.fill()
+            quad([(X, YS, z0), (X, YS, z1), (side * XS, YS, z1), (side * XS, YS, z0)]); setc(ctx, SEAT); ctx.fill()
+            quad([(side * XS, YS, z0), (side * XS, YS, z1), (side * XS, YF + 0.1, z1), (side * XS, YF + 0.1, z0)]); setc(ctx, '#3A4148'); ctx.fill()
+            for zz in (b1, b0):
+                if zz + zoff < car.cz + 0.36:
+                    continue
+                quad([(X, YF, zz), (side * (XS - 0.05), YF, zz), (side * (XS - 0.05), YS + 0.55, zz), (X, YS + 0.55, zz)])
+                setc(ctx, '#6F7C84', 0.6); ctx.fill_preserve(); setc(ctx, CHROME, 0.7); ctx.set_line_width(2); ctx.stroke()
+        # doors
+        for dz in reversed(DOORS):
+            if dz + 0.65 + zoff < car.cz + 0.4:
+                continue
+            for k in (-1, 1):
+                d0, d1 = nz(dz + (0 if k > 0 else -0.65)), nz(dz + (0.65 if k > 0 else 0))
+                quad([(X, YF, d0), (X, YF, d1), (X, 0.6, d1), (X, 0.6, d0)]); setc(ctx, '#9AA2A6'); ctx.fill_preserve()
+                setc(ctx, '#6E777C'); ctx.set_line_width(2); ctx.stroke()
+                w0, w1 = nz(dz + (0.12 if k > 0 else -0.5)), nz(dz + (0.5 if k > 0 else -0.12))
+                quad([(X, -0.2, w0), (X, -0.2, w1), (X, 0.45, w1), (X, 0.45, w0)]); setc(ctx, GLASS); ctx.fill()
+            a, b = Pz(X, YF, nz(dz)), Pz(X, 0.6, nz(dz))
+            setc(ctx, '#2A2F33'); ctx.set_line_width(3); ctx.move_to(*a); ctx.line_to(*b); ctx.stroke()
+    # passengers on the benches (sorted far to near)
+    for (X, Z, fc, lift, eyes, kind) in sorted(passengers, key=lambda p: -p[1]):
+        if Z + zoff < car.cz + 0.8:
+            continue
+        sx, sy = Pz(X, YS + 0.02, Z)
+        s = car.scale(Z + zoff)
+        draw_passenger(ctx, sx, sy, s, facing=fc, lift=lift, eyes=eyes, kind=kind,
+                       col=PASSENGER_COLS[int(abs(Z * 7)) % len(PASSENGER_COLS)])
+    # poles + grab bars
+    for side in (-1, 1):
+        for pz in reversed(POLES):
+            if pz + zoff < car.cz + 0.45:
+                continue
+            a, b = Pz(side * 0.86, YF, pz), Pz(side * 0.86, YC, pz)
+            wdt = max(2, car.f * 0.045 / (pz + zoff - car.cz))
+            ctx.set_line_cap(cairo.LINE_CAP_BUTT)
+            setc(ctx, '#7F8A90'); ctx.set_line_width(wdt); ctx.move_to(*a); ctx.line_to(*b); ctx.stroke()
+            setc(ctx, '#EEF3F6'); ctx.set_line_width(wdt * 0.3); ctx.move_to(a[0] - wdt * 0.15, a[1]); ctx.line_to(b[0] - wdt * 0.15, b[1]); ctx.stroke()
+        z0 = max(0.0, car.cz - zoff + 1.2)
+        a, b = Pz(side * 0.86, 0.72, z0), Pz(side * 0.86, 0.72, ZE)
+        setc(ctx, CHROME); ctx.set_line_width(max(2, car.f * 0.025 / max(0.4, z0 + zoff - car.cz)))
+        ctx.move_to(*a); ctx.line_to(*b); ctx.stroke()
+    if depth == 0:
+        # fluorescent haze + the lights' flicker
+        x0, y0 = Pz(0, YC, 6)
+        glow(ctx, x0, y0 - 50, 900, '#F4FFF0', 0.10 * lv)
+        g = cairo.LinearGradient(0, 0, 0, H)                        # 3 AM: dim, cold, darker toward the floor
+        g.add_color_stop_rgba(0, 0.02, 0.06, 0.08, 0.15); g.add_color_stop_rgba(0.5, 0.02, 0.06, 0.08, 0.22)
+        g.add_color_stop_rgba(1, 0.0, 0.02, 0.04, 0.55)
+        ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+        if lv < 0.5:
+            shade(ctx, 0.62)
+        shade(ctx, dark)
+    else:
+        shade(ctx, 0.25 + (0.5 if lv < 0.5 else 0))
+
+# ---------------------------------------------------------------- elevation: one bench under a black window
+BW_SEAT = 1262          # seat top y in bench_wall
+BW_WIN = (110, 400, 970, 1010)
+
+def tunnel_streaks(ctx, t, x0, y0, x1, y1, speed=2600, a=0.75, seed=3):
+    """lamps in the tunnel wall streaking past a window (right to left)"""
+    rng = random.Random(seed)
+    span = (x1 - x0) + 1400
+    for k in range(5):
+        yy = y0 + (y1 - y0) * (0.25 + 0.5 * rng.random())
+        off = rng.random() * span
+        x = x1 + 300 - ((t * speed + off) % span)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        g = cairo.LinearGradient(x, 0, x + 520, 0)
+        g.add_color_stop_rgba(0, 1, 0.92, 0.72, a); g.add_color_stop_rgba(1, 1, 0.92, 0.72, 0)
+        ctx.set_source(g); ctx.set_line_width(10); ctx.move_to(x, yy); ctx.line_to(x + 520, yy); ctx.stroke()
+        glow(ctx, x, yy, 70, '#FFE2A0', a * 0.5)
+    # cables along the tunnel wall, barely visible
+    for k, yy in enumerate((y0 + 90, y0 + 120, y1 - 70)):
+        setc(ctx, '#151A20', 0.8); ctx.set_line_width(5); ctx.move_to(x0, yy); ctx.line_to(x1, yy + 3); ctx.stroke()
+
+_REFL = {}
+
+def bench_wall(ctx, t, flicker=0.0, streaks=1.0, reflection=None, refl_a=0.5, poles=True, ads=True, glass_tint=0.0):
+    """flat elevation: ceiling cove + light, wall panel, black window, blue bench, floor.
+    reflection(ctx, t) draws what the glass mirrors (it is composited translucent, blue-tinted, into the window)."""
+    lv = light_level(t, flicker)
+    vgrad(ctx, -200, -200, W + 400, 520, '#DADFD7', '#C5CBC2')
+    setc(ctx, '#FFFFF2' if lv > 0.5 else '#6A6E68'); rrect(ctx, -200, 70, W + 400, 34, 10); ctx.fill()
+    if lv > 0.5:
+        glow(ctx, 540, 90, 900, '#F6FFF0', 0.18)
+    setc(ctx, PANEL); ctx.rectangle(-200, 260, W + 400, BW_SEAT - 260); ctx.fill()
+    setc(ctx, '#B7BEB5'); ctx.rectangle(-200, 260, W + 400, 8); ctx.fill()
+    if ads:                                                         # blank ad frames above the window
+        for x in (40, 400, 760):
+            setc(ctx, '#2E3640'); rrect(ctx, x, 150, 300, 90, 6); ctx.fill()
+            setc(ctx, '#5C7A99'); rrect(ctx, x + 12, 162, 120, 66, 4); ctx.fill()
+            setc(ctx, '#8E9DAD'); rrect(ctx, x + 150, 175, 130, 12, 4); ctx.fill(); rrect(ctx, x + 150, 200, 90, 10, 4); ctx.fill()
+    x0, y0, x1, y1 = BW_WIN
+    setc(ctx, '#7D868B'); rrect(ctx, x0 - 26, y0 - 26, x1 - x0 + 52, y1 - y0 + 52, 48); ctx.fill()
+    setc(ctx, GLASS); rrect(ctx, x0, y0, x1 - x0, y1 - y0, 34); ctx.fill()
+    ctx.save(); rrect(ctx, x0, y0, x1 - x0, y1 - y0, 34); ctx.clip()
+    if streaks > 0:
+        tunnel_streaks(ctx, t, x0, y0, x1, y1, a=0.7 * streaks)
+    if reflection:
+        rs = _REFL.get('s')
+        if rs is None:
+            rs = _REFL['s'] = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        rc = cairo.Context(rs)
+        rc.save(); rc.set_operator(cairo.OPERATOR_CLEAR); rc.paint(); rc.restore()
+        reflection(rc, t)
+        rc.set_operator(cairo.OPERATOR_ATOP); setc(rc, '#6FA0D0', 0.28); rc.paint()
+        ctx.set_source_surface(rs, 0, 0); ctx.paint_with_alpha(refl_a)
+    g = cairo.LinearGradient(x0, y0, x1, y1)                       # glass sheen
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.06); g.add_color_stop_rgba(0.45, 1, 1, 1, 0.0); g.add_color_stop_rgba(0.5, 1, 1, 1, 0.05)
+    g.add_color_stop_rgba(0.56, 1, 1, 1, 0.0)
+    ctx.rectangle(x0, y0, x1 - x0, y1 - y0); ctx.set_source(g); ctx.fill()
+    ctx.restore()
+    # bench
+    setc(ctx, SEAT_D); rrect(ctx, -200, 1020, W + 400, BW_SEAT - 1010, 20); ctx.fill()
+    setc(ctx, SEAT); ctx.rectangle(-200, 1030, W + 400, 14); ctx.fill()
+    for x in range(-60, W + 200, 230):                              # individual seat shells
+        setc(ctx, '#1F3F60', 0.6); ctx.rectangle(x, 1030, 6, BW_SEAT - 1030); ctx.fill()
+    setc(ctx, SEAT); rrect(ctx, -200, BW_SEAT - 10, W + 400, 50, 14); ctx.fill()
+    setc(ctx, '#3A4148'); ctx.rectangle(-200, BW_SEAT + 38, W + 400, 170); ctx.fill()
+    g = cairo.LinearGradient(0, BW_SEAT + 208, 0, H + 200)
+    g.add_color_stop_rgba(0, *hexc('#5A6066')); g.add_color_stop_rgba(1, *hexc('#3E4348'))
+    ctx.rectangle(-200, BW_SEAT + 208, W + 400, H); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#2A2E33', 0.6); ctx.rectangle(-200, BW_SEAT + 208, W + 400, 6); ctx.fill()
+    if poles:
+        draw_pole(ctx, -40, -200, H + 200, 34)
+        draw_pole(ctx, 1120, -200, H + 200, 34)
+    setc(ctx, CHROME); ctx.set_line_width(22); ctx.move_to(-200, 300); ctx.line_to(W + 200, 300); ctx.stroke()
+    if lv < 0.5:
+        shade(ctx, 0.6)
+
+def draw_pole(ctx, x, y0, y1, w):
+    g = cairo.LinearGradient(x - w / 2, 0, x + w / 2, 0)
+    g.add_color_stop_rgba(0, *hexc('#6F7A80')); g.add_color_stop_rgba(0.35, *hexc('#F2F6F8'))
+    g.add_color_stop_rgba(0.6, *hexc('#A9B4BA')); g.add_color_stop_rgba(1, *hexc('#5E686E'))
+    ctx.rectangle(x - w / 2, y0, w, y1 - y0); ctx.set_source(g); ctx.fill()
+
+# ---------------------------------------------------------------- exterior: the train in the tunnel
+def train_tunnel(ctx, t, speed=1.0, inside=None, car_x=-80):
+    """side view: black tunnel, lamps whipping past, one lit subway car (camera tracks with it).
+    inside(ctx, t, x0, y0, wwin, hwin, k) draws into window k (k = 0..3)."""
+    vgrad(ctx, -200, -200, W + 400, H + 400, '#07090C', '#0C0F13')
+    off = (t * 2200 * speed) % 600
+    for k in range(-1, 4):                                          # tunnel ribs + lamps sweeping right->left
+        x = W - off + k * 600 - 600
+        setc(ctx, '#11151A'); ctx.rectangle(x, -200, 90, H + 400); ctx.fill()
+        glow(ctx, x + 45, 640, 260, '#FFD690', 0.35)
+        setc(ctx, '#FFE9B8'); rrect(ctx, x + 25, 625, 40, 30, 8); ctx.fill()
+    for yy in (520, 560, 1500, 1530):                               # cables
+        setc(ctx, '#1A1F25'); ctx.set_line_width(8); ctx.move_to(-200, yy); ctx.line_to(W + 200, yy); ctx.stroke()
+    # the car
+    y0, y1 = 800, 1360
+    vgrad(ctx, car_x, y0, 1500, y1 - y0, '#9EA7AD', '#6A7378')
+    setc(ctx, '#C23B32'); ctx.rectangle(car_x, y0 + 330, 1500, 26); ctx.fill()
+    setc(ctx, '#4C5458'); ctx.rectangle(car_x, y1 - 30, 1500, 30); ctx.fill()
+    for k in range(4):
+        wx = car_x + 90 + k * 300
+        setc(ctx, '#EAF6E6'); rrect(ctx, wx, y0 + 60, 210, 200, 22); ctx.fill()
+        if inside:
+            ctx.save(); rrect(ctx, wx, y0 + 60, 210, 200, 22); ctx.clip(); inside(ctx, t, wx, y0 + 60, 210, 200, k); ctx.restore()
+        glow(ctx, wx + 105, y0 + 160, 260, '#E8FFE0', 0.12)
+    setc(ctx, '#2A2F33'); ctx.rectangle(car_x + 1290, y0 + 40, 8, y1 - y0 - 80); ctx.fill()
+    for k in range(3):                                              # wheels/bogie under the car
+        setc(ctx, '#15181B'); circle(ctx, car_x + 200 + k * 420, y1 + 40, 60); ctx.fill()
+    setc(ctx, '#1A1D20'); ctx.rectangle(-200, y1 + 90, W + 400, 40); ctx.fill()
+    rng = np.random.default_rng(int(t * 30) % 7)                    # sparks from the rails now and then
+    if (t * 3) % 1 < 0.25:
+        for _ in range(12):
+            sx = car_x + 200 + rng.uniform(-60, 60); sy = y1 + 95
+            setc(ctx, '#FFD27A', 0.8); ctx.set_line_width(3)
+            ctx.move_to(sx, sy); ctx.line_to(sx + rng.uniform(40, 140), sy + rng.uniform(-40, 10)); ctx.stroke()
+
+# ---------------------------------------------------------------- the destination sign (amber dot matrix)
+_GLYPHS = {}
+def _text_grid(text, rows=9):
+    key = (text, rows)
+    if key in _GLYPHS:
+        return _GLYPHS[key]
+    s = cairo.ImageSurface(cairo.FORMAT_A8, 400, 16)
+    c = cairo.Context(s)
+    fo = cairo.FontOptions(); fo.set_antialias(cairo.ANTIALIAS_NONE); c.set_font_options(fo)
+    c.select_font_face('DejaVu Sans Mono', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    c.set_font_size(11.5)
+    c.move_to(1, 11); c.show_text(text)
+    s.flush()
+    a = np.ndarray((16, s.get_stride()), dtype=np.uint8, buffer=s.get_data())[:, :400] > 100
+    ys = np.where(a.any(1))[0]; xs = np.where(a.any(0))[0]
+    if len(xs) == 0:
+        g = np.zeros((rows, 1), bool)
+    else:
+        g = a[ys[0]:ys[-1] + 1, :xs[-1] + 2]
+    _GLYPHS[key] = g
+    return g
+
+def led_text(ctx, text, x, y, w, h, col, t=0.0, glitch=0.0, reveal=1.0, seed=0, center=True):
+    """draws text as lit dots inside the box (x, y, w, h). reveal wipes it on column by column."""
+    g = _text_grid(text)
+    rows, cols = g.shape
+    pitch = min(h / (rows + 1), w / (cols + 2))
+    ox = x + (w - cols * pitch) / 2 if center else x + pitch
+    oy = y + (h - rows * pitch) / 2
+    rng = np.random.default_rng(seed + int(t * 20))
+    ncol = int(cols * reveal)
+    for r in range(rows):
+        for cidx in range(cols):
+            on = g[r, cidx] and cidx < ncol
+            if glitch > 0 and rng.random() < glitch * 0.25:
+                on = not on
+            px, py = ox + (cidx + 0.5) * pitch, oy + (r + 0.5) * pitch
+            if on:
+                setc(ctx, col); circle(ctx, px, py, pitch * 0.42); ctx.fill()
+            elif pitch > 6:
+                setc(ctx, '#2A1C08' if col == AMBER else '#2A0A08'); circle(ctx, px, py, pitch * 0.36); ctx.fill()
+
+def led_sign(ctx, t, line1='NEXT STOP: HOME', line2='', col2=SIGN_RED, glitch=0.0, reveal2=1.0, flick=1.0,
+             x=60, y=640, w=960, h=420):
+    """close-up of the sign housing above the end door (screen coordinates)"""
+    setc(ctx, '#B3BAB2'); ctx.rectangle(-300, -300, W + 600, H + 600); ctx.fill()
+    vgrad(ctx, -300, -300, W + 600, y + 120, '#DCE1D9', '#B9C0B7')
+    setc(ctx, '#2A2E33'); rrect(ctx, x - 30, y - 30, w + 60, h + 60, 26); ctx.fill()
+    setc(ctx, '#0B0C0E'); rrect(ctx, x, y, w, h, 14); ctx.fill()
+    pad = 30
+    if flick > 0.5:
+        led_text(ctx, line1, x + pad, y + pad, w - 2 * pad, (h - 2 * pad) / 2, AMBER, t=t, glitch=glitch, seed=1)
+        if line2:
+            led_text(ctx, line2, x + pad, y + pad + (h - 2 * pad) / 2, w - 2 * pad, (h - 2 * pad) / 2, col2, t=t,
+                     glitch=glitch, reveal=reveal2, seed=2)
+        glow(ctx, x + w / 2, y + h / 2, 700, AMBER if not line2 else '#FF5A30', 0.12)
+    g = cairo.LinearGradient(x, y, x + w, y + h)
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.07); g.add_color_stop_rgba(0.4, 1, 1, 1, 0.0)
+    rrect(ctx, x, y, w, h, 14); ctx.set_source(g); ctx.fill()
+    # top of the end door below the sign
+    setc(ctx, '#8E979C'); ctx.rectangle(x + 120, y + h + 90, w - 240, H); ctx.fill()
+    setc(ctx, '#020304'); rrect(ctx, x + 250, y + h + 200, w - 500, H, 18); ctx.fill()
+
+# ---------------------------------------------------------------- ceiling speaker (the Conductor)
+def ceiling_speaker(ctx, t, talk=0.0, flicker=0.0):
+    lv = light_level(t, flicker)
+    vgrad(ctx, -300, -300, W + 600, H + 600, '#D6DBD3', '#B4BBB2')
+    for x in (-60, 1140):
+        setc(ctx, '#FFFFF2' if lv > 0.5 else '#6A6E68'); rrect(ctx, x - 70, -300, 140, H + 600, 30); ctx.fill()
+        if lv > 0.5:
+            glow(ctx, x, 960, 800, '#F4FFF0', 0.25)
+    setc(ctx, '#9BA39B'); ctx.set_line_width(3)
+    for y in range(-300, H + 300, 380):
+        ctx.move_to(-300, y); ctx.line_to(W + 300, y); ctx.stroke()
+    cx, cy = 540, 960
+    setc(ctx, '#8C948C'); circle(ctx, cx, cy, 300); ctx.fill()
+    setc(ctx, '#2C3034'); circle(ctx, cx, cy, 262); ctx.fill()
+    pulse = 1 + 0.025 * talk * abs(math.sin(t * 31))
+    setc(ctx, '#0F1113')
+    for r in range(-8, 9):
+        for c in range(-8, 9):
+            px, py = cx + c * 30, cy + r * 30
+            if (px - cx) ** 2 + (py - cy) ** 2 < 240 ** 2:
+                circle(ctx, cx + (px - cx) * pulse, cy + (py - cy) * pulse, 9); ctx.fill()
+    if talk > 0:
+        glow(ctx, cx, cy, 420, '#FF4A3A', 0.12 * talk * (0.5 + 0.5 * abs(math.sin(t * 9))))
+    if lv < 0.5:
+        shade(ctx, 0.6)
+
+# ---------------------------------------------------------------- phone with no signal
+def metro_phone(ctx, t, time_str='3:17', date_str='Wednesday, December 2', shake=0.0, wake=1.0, hl=0.0):
+    from lock_sets import phone_lock, phone_frame
+    phone_lock(ctx, t, time_str=time_str, date_str=date_str, notes=(), wake=wake)
+    px, py, pw, ph = 150, 210, 780, 1560
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(34)
+    setc(ctx, '#FFFFFF', 0.95 * wake); ctx.move_to(px + 70, py + 80); ctx.show_text('No Service')
+    if hl > 0:
+        ext = ctx.text_extents('No Service')
+        setc(ctx, '#FF3B30', hl); ctx.set_line_width(5)
+        rrect(ctx, px + 55, py + 42, ext.x_advance + 32, 54, 14); ctx.stroke()
+    for k in range(4):                                              # empty signal bars
+        setc(ctx, '#FFFFFF', 0.35 * wake); rrect(ctx, px + pw - 250 + k * 16, py + 78 - 10 - k * 6, 10, 10 + k * 6, 2); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.9 * wake); ctx.set_line_width(3); rrect(ctx, px + pw - 160, py + 52, 64, 30, 8); ctx.stroke()
+    setc(ctx, '#FFFFFF', 0.9 * wake); rrect(ctx, px + pw - 155, py + 57, 22, 20, 4); ctx.fill()
+    rrect(ctx, px + pw - 93, py + 61, 6, 12, 2); ctx.fill()
