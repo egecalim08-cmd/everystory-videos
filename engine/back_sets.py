@@ -5,6 +5,7 @@ Sets: living_room (+ draw_couch), backrooms_hall (one-point perspective corridor
 split_bg + split_slab (Part 4 cross-section of two corridors), side_room, vending_scene, ceiling_up,
 cutaway (Part 5 section: corridor over the flooded office, floor sags/collapses), flooded_office (+ Office projection,
 office_phones), desk_phone_close, in_water / draw_flashlight / drips_on (soaked looks: leo_w, max_w),
+Part 6 props: draw_camcorder, camcorder_front, draw_cassette, draw_bag, vhs_overlay (look tape_boy),
 (frontal wall: optional hole back home, crayon drawing), walkie_close.
 """
 import math, random, cairo
@@ -1181,3 +1182,144 @@ def desk_phone_close(ctx, t, ring=0.0, water_y=1500, led=1.0):
     for x in range(0, W + 20, 20):
         ctx.line_to(x, water_y + 3 * math.sin(x * 0.02 + t * 2))
     ctx.stroke()
+
+
+# ---------------------------------------------------------------- Part 6: the camcorder + the tape
+LOOKS['tape_boy'] = dict(skin='#D8A47C', hair='#3B2A1E', hairstyle='cap', jacket='#4F6B3A', jacket_dark='#3E552D',
+                         pants='#3A3F4A', shoes='#D0D0D0', pack=None, hood=False, glasses=True)
+OSD_FONT = 'DejaVu Sans Mono'
+
+def draw_cassette(ctx, x, y, s=1.0, rot=0.0):
+    """small black Hi8 tape, centred at (x, y)."""
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s)
+    setc(ctx, '#141414'); rrect(ctx, -95, -60, 190, 120, 10); ctx.fill()
+    setc(ctx, '#D8D2C2'); rrect(ctx, -80, -50, 160, 44, 6); ctx.fill()                     # label
+    setc(ctx, '#8A8270'); ctx.set_line_width(3)
+    for k in range(2):
+        ctx.move_to(-66, -36 + k * 14); ctx.line_to(60, -36 + k * 14); ctx.stroke()
+    setc(ctx, '#2A2A2A'); rrect(ctx, -60, 4, 120, 40, 8); ctx.fill()                        # window
+    for dx in (-30, 30):
+        setc(ctx, '#EDEDED'); circle(ctx, dx, 24, 15); ctx.fill()
+        setc(ctx, '#3A2A1A'); circle(ctx, dx, 24, 9 if dx < 0 else 13); ctx.fill()           # tape wound on the reels
+        setc(ctx, '#EDEDED'); circle(ctx, dx, 24, 4); ctx.fill()
+    ctx.restore()
+
+def draw_camcorder(ctx, x, y, s=1.0, rot=0.0, rec=0.0, screen=None, lcd_open=True, tape_up=0.0, wet=0.0, t=0.0):
+    """a mid-90s handheld camcorder seen from its left side, (x, y) = body centre, lens pointing right.
+    screen(ctx, x0, y0, w, h) draws the flip-out LCD content (clipped); rec 0..1 lights the red tally lamp on the front;
+    tape_up 0..1 pops the cassette up out of the top; wet adds drops and a sheen."""
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s)
+    if tape_up > 0:                                                                       # the cassette rising from its bay
+        setc(ctx, '#1C1D20'); rrect(ctx, -170, -150 - 40 * tape_up, 220, 60, 8); ctx.fill()
+        draw_cassette(ctx, -60, -150 - 70 * tape_up, 0.95)
+    setc(ctx, '#232528'); rrect(ctx, -280, -130, 520, 260, 46); ctx.fill()                # body
+    setc(ctx, '#2F3236'); rrect(ctx, -270, -124, 500, 90, 40); ctx.fill()                 # top bevel
+    setc(ctx, '#1A1B1E'); rrect(ctx, -210, -190, 330, 50, 20); ctx.fill()                 # carry handle
+    rrect(ctx, -200, -150, 30, 30, 6); ctx.fill(); rrect(ctx, 80, -150, 30, 30, 6); ctx.fill()
+    setc(ctx, '#1A1B1E'); rrect(ctx, -330, -120, 90, 70, 14); ctx.fill()                  # viewfinder (back)
+    setc(ctx, '#0A0A0B'); ellipse(ctx, -330, -85, 14, 30); ctx.fill()
+    setc(ctx, '#1E2023'); rrect(ctx, 210, -100, 150, 200, 30); ctx.fill()                 # lens barrel
+    setc(ctx, '#2C2F33')
+    for k in range(5):
+        ctx.rectangle(230 + k * 24, -96, 8, 192); ctx.fill()
+    setc(ctx, '#0D0E10'); ellipse(ctx, 362, 0, 26, 96); ctx.fill()                         # front glass (edge-on)
+    setc(ctx, '#5C7A9A', 0.6); ellipse(ctx, 366, -30, 8, 26); ctx.fill()
+    lx, ly = 300, -122                                                                    # red tally lamp on top-front
+    setc(ctx, '#FF2A1F' if rec > 0.5 else '#4A1612'); circle(ctx, lx, ly, 12); ctx.fill()
+    ctx.restore()
+    if rec > 0.5:
+        gx = x + s * (lx * math.cos(rot) - ly * math.sin(rot)); gy = y + s * (lx * math.sin(rot) + ly * math.cos(rot))
+        glow(ctx, gx, gy, 130 * s, '#FF2A1F', 0.7 * rec)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s)
+    setc(ctx, '#B9B4A8'); text_at(ctx, 'Hi8', 140, 96, 34, '#9A968C', font='Poppins')
+    x0, y0, w, h = -235, -88, 330, 210                                                     # flip-out LCD
+    if lcd_open:
+        setc(ctx, '#151618'); rrect(ctx, x0 - 18, y0 - 18, w + 36, h + 36, 18); ctx.fill()
+        setc(ctx, '#05080A'); ctx.rectangle(x0, y0, w, h); ctx.fill()
+        if screen:
+            ctx.save(); ctx.rectangle(x0, y0, w, h); ctx.clip(); screen(ctx, x0, y0, w, h); ctx.restore()
+        setc(ctx, '#FFFFFF', 0.06); poly(ctx, [(x0, y0), (x0 + w * 0.45, y0), (x0 + w * 0.15, y0 + h), (x0, y0 + h)]); ctx.fill()
+    else:
+        setc(ctx, '#1B1C1F'); rrect(ctx, x0 - 18, y0 - 18, w + 36, h + 36, 18); ctx.fill()
+        setc(ctx, '#26282C'); rrect(ctx, x0, y0, w, h, 12); ctx.fill()
+        for k, lab in enumerate(('PLAY', 'STOP', 'REW')):                                    # the transport buttons
+            setc(ctx, '#3A3D42'); rrect(ctx, x0 + 20 + k * 105, y0 + h - 64, 90, 44, 10); ctx.fill()
+            text_at(ctx, lab, x0 + 65 + k * 105, y0 + h - 34, 22, '#8C9096', font='Poppins')
+    if wet > 0:
+        setc(ctx, '#FFFFFF', 0.12 * wet); rrect(ctx, -250, -120, 440, 22, 11); ctx.fill()
+        rng = random.Random(7)
+        for k in range(16):
+            px, py = rng.uniform(-260, 220), rng.uniform(-120, 120)
+            setc(ctx, '#CFEFF6', 0.65 * wet); ellipse(ctx, px, py + (t * 30 * (k % 3)) % 40, 6, 9); ctx.fill()
+    ctx.restore()
+
+def camcorder_front(ctx, x, y, s=1.0, rec=0.0, t=0.0):
+    """the camcorder from the front, staring straight down its lens; tally lamp top-right."""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    setc(ctx, '#1F2124'); rrect(ctx, -260, -220, 520, 440, 70); ctx.fill()
+    setc(ctx, '#2B2E32'); rrect(ctx, -250, -212, 500, 120, 60); ctx.fill()
+    setc(ctx, '#16171A'); rrect(ctx, -170, -300, 340, 90, 30); ctx.fill()                  # handle on top
+    setc(ctx, '#121315'); circle(ctx, 0, 20, 185); ctx.fill()                              # barrel ring
+    setc(ctx, '#2A2D31'); ctx.set_line_width(10)
+    for r in (175, 150):
+        circle(ctx, 0, 20, r); ctx.stroke()
+    g = cairo.RadialGradient(-40, -20, 10, 0, 20, 130)                                     # the glass
+    g.add_color_stop_rgba(0, 0.25, 0.32, 0.45, 1); g.add_color_stop_rgba(0.6, 0.05, 0.07, 0.1, 1); g.add_color_stop_rgba(1, 0.01, 0.01, 0.02, 1)
+    circle(ctx, 0, 20, 130); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#7FA0C8', 0.35); ellipse(ctx, -45, -30, 34, 20); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.25); circle(ctx, 30, 60, 10); ctx.fill()
+    if rec > 0.5:                                                                          # red lamp reflected in the glass
+        setc(ctx, '#FF2A1F', 0.35 * rec); circle(ctx, 55, -20, 14); ctx.fill()
+    text_at(ctx, 'Hi8', -170, 185, 30, '#8C887E', font='Poppins')
+    lx, ly = 190, -150
+    setc(ctx, '#FF2A1F' if rec > 0.5 else '#3E1410'); circle(ctx, lx, ly, 20); ctx.fill()
+    ctx.restore()
+    if rec > 0.5:
+        glow(ctx, x + lx * s, y + ly * s, 260 * s, '#FF2A1F', 0.8 * rec)
+
+def draw_bag(ctx, x, y, s=1.0, rot=0.0, t=0.0):
+    """a clear plastic zip bag with the camcorder sealed inside, floating (x, y = centre)."""
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s)
+    draw_camcorder(ctx, 0, 10, 0.55, lcd_open=False)
+    setc(ctx, '#DDEFF2', 0.18); rrect(ctx, -250, -150, 500, 300, 40); ctx.fill()
+    ctx.set_line_width(5); setc(ctx, '#EAF7F9', 0.55); rrect(ctx, -250, -150, 500, 300, 40); ctx.stroke()
+    setc(ctx, '#D04040', 0.7); ctx.rectangle(-240, -140, 480, 10); ctx.fill()             # zip strip
+    ctx.set_line_width(3); setc(ctx, '#FFFFFF', 0.4)                                        # crinkles
+    for (a, b, c_, d) in ((-200, -90, -120, -40), (60, -110, 160, -60), (-180, 80, -60, 110), (120, 60, 200, 120)):
+        ctx.move_to(a, b); ctx.curve_to(a + 30, b + 30, c_ - 30, d - 20, c_, d); ctx.stroke()
+    setc(ctx, '#FFFFFF', 0.3); rrect(ctx, -230, -120, 180, 26, 13); ctx.fill()
+    ctx.restore()
+
+def vhs_overlay(ctx, t, date='JUN 14 1996', clock='3:12 AM', label='PLAY', amt=1.0, osd=True, osd_scale=1.0):
+    """home-video look over whatever is already drawn: washed tint, scanlines, rolling tracking band, OSD text."""
+    setc(ctx, '#3A5A6A', 0.18 * amt); ctx.rectangle(0, 0, W, H); ctx.fill()
+    setc(ctx, '#000000', 0.16 * amt)
+    for y in range(0, H, 6):
+        ctx.rectangle(0, y, W, 2); ctx.fill()
+    rng = np.random.default_rng(int(t * 30))
+    by = (t * 260) % (H + 300) - 150                                                       # rolling tracking band
+    for k in range(10):
+        setc(ctx, '#FFFFFF', 0.10 * amt * rng.random()); ctx.rectangle(rng.uniform(-200, W), by + rng.uniform(-40, 40), rng.uniform(200, 900), 3); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.05 * amt); ctx.rectangle(0, by - 50, W, 100); ctx.fill()
+    for _ in range(int(90 * amt)):                                                         # snow
+        setc(ctx, '#FFFFFF' if rng.random() < 0.5 else '#000000', 0.12 * amt)
+        ctx.rectangle(rng.uniform(0, W), rng.uniform(0, H), rng.uniform(2, 10), 2); ctx.fill()
+    if not osd:
+        return
+    sc = osd_scale
+    ctx.save()
+    ctx.select_font_face(OSD_FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    def osd_text(txt, x, y, size, col='#F2F2F2'):
+        ctx.set_font_size(size)
+        setc(ctx, '#000000', 0.7); ctx.move_to(x + 4, y + 4); ctx.show_text(txt)
+        setc(ctx, col); ctx.move_to(x, y); ctx.show_text(txt)
+    if label:
+        if label == 'PLAY':                                                                # drawn play triangle (no glyphs)
+            setc(ctx, '#000000', 0.7); poly(ctx, [(94, 214), (94, 274), (144, 244)]); ctx.fill()
+            setc(ctx, '#F2F2F2'); poly(ctx, [(90, 210), (90, 270), (140, 240)]); ctx.fill()
+        else:
+            setc(ctx, '#FF2A1F'); circle(ctx, 115, 240, 24); ctx.fill()
+        osd_text(label, 165, 262, 64)
+    osd_text(date, 90, 1790, 58 * sc)
+    osd_text(clock, 90, 1866, 58 * sc)
+    ctx.restore()
