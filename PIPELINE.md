@@ -82,3 +82,39 @@ ffmpeg -v error -i episodes/<slug>/out/final.mp4 -f null -   # must print nothin
 Read the "Düzeltme notu" items, change the episode script, re-run QA and render, push the new
 video under the same name, import it again, create a new draft (or update the old one with
 `vidiq_social_post_draft_update`), update Taslak ID, keep Durum "Onay bekliyor".
+
+## 9. Standalone videos ("Tek video" — creepy facts / what happens if)
+Since Dec 2026 the channel's main format is **standalone** videos, not series. The task queue
+row has Tür "Tek video"; its Not holds the topic, or "konu havuzundan seç" (pick one from the
+format page's topic pool and remove it from the pool). The format page ID is in the task prompt.
+
+**Research first (facts must be true).**
+- Use WebSearch/WebFetch to check every factual claim. Prefer encyclopedias, science agencies,
+  universities, museums, major news. No claim without a source; drop anything you can't verify.
+- Record the sources (title + URL) in the video's Notion page body under "Kaynaklar".
+- No real private people, no gore, no medical/self-harm instructions, nothing that reads as a
+  real tragedy being exploited. Real places/phenomena are fine.
+
+**Script.**
+- 45–60 s, 10–15 lines, < 1,000 characters (one 28-credit voiceover). Narrator Callum, "you".
+- Line 1 is the hook (a strange situation or question, first 2–3 s). Escalate: each line
+  stranger than the last. End with a question to the viewer that invites comments
+  (e.g. "Would you stay?"). No "Part", no cliffhanger to a next episode.
+- Title patterns: `What Happens If You <X>? 😨 #shorts`, `The Creepiest Thing About <X> #shorts`,
+  `Why You Should Never <X> #shorts`, `This Is What <X> Is Really Like #shorts`. Under 70 chars.
+
+**Build.**
+- Folder `episodes/facts_<slug>/` (slug = short kebab of the topic, e.g. `facts_cave_sleep`).
+  Copy `episodes/lockdown_01/episode.py` as the template; same cinematic 2.5D style, Poppins
+  word captions. New reusable sets go into `engine/fact_sets.py` (create it if missing).
+- End card: `end_card(ctx, ep, t, "FOLLOW FOR MORE", "EVERYSTORY")` instead of `PART N+1?`.
+- Scenes change every 2–4 s (faster than the series). Show the thing being described; a
+  "you" character from `engine/lock_sets.py` can be the viewer stand-in.
+- QA and render exactly as in §6.
+
+**Hand-off.** Same as §7, with these differences:
+- Episodes database row: Başlık = the YouTube title without hashtags, Seri "Karanlık Bilgiler",
+  Bölüm empty, Özet = one line, narration + Kaynaklar in the page body.
+- Description: one-line hook, one line of context ("Sources in the comments" is NOT needed),
+  "Follow for a new strange fact every day." + 3–5 hashtags (#shorts #creepy #facts …).
+- Notification line, e.g. "Yeni karanlık bilgi videosu hazır kanka — Jarvis'te onayla."
