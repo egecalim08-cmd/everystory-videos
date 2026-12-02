@@ -847,8 +847,10 @@ def skylight_roof(ctx, t, open_=0.0, zoom_close=False):
     for k in range(7):
         ctx.rectangle(120, 920 + k * 70, 94, 10); ctx.fill()
 
-def library_dark(ctx, t, beam=1.0):
-    """inside the dark library: tall shelves receding, a shaft of daylight from the skylight, dust in it."""
+def library_dark(ctx, t, beam=1.0, figure=0.0, eyes=0.0, lean=0.0):
+    """inside the dark library: tall shelves receding, a shaft of daylight from the skylight, dust in it.
+    Part 12: figure 0..1 = a shape standing in the far aisle between the shelves (just outside the daylight);
+    eyes 0..1 = its white eyes open; lean 0..1 = it tilts its head out from behind the last shelf."""
     vgrad(ctx, 0, 0, W, H, '#151A24', '#07090D')
     vgrad(ctx, 0, 1380, W, H - 1380, '#1E1A17', '#0C0A09')     # carpet
     cols = ['#6B2E2E', '#2F4F7A', '#3F6B4A', '#8C6A2E', '#4E3A6B', '#7A7A72']
@@ -876,6 +878,21 @@ def library_dark(ctx, t, beam=1.0):
         g.add_color_stop_rgba(0, 0.85, 0.92, 1.0, 0.35 * beam); g.add_color_stop_rgba(1, 0.85, 0.92, 1.0, 0.0)
         poly(ctx, [(430, 0), (650, 0), (760, 1700), (330, 1700)]); ctx.set_source(g); ctx.fill()
         setc(ctx, '#DDE8F5', 0.12 * beam); ellipse(ctx, 545, 1640, 260, 50); ctx.fill()
+    if figure > 0:
+        cx, fy = 585 - 30 * ease(lean), 1335
+        ctx.save(); ctx.translate(cx, fy); ctx.rotate(-0.18 * ease(lean)); ctx.translate(-cx, -fy)
+        a = 0.95 * figure
+        setc(ctx, '#020305', a)
+        rrect(ctx, cx - 46, fy - 330, 92, 330, 30); ctx.fill()                   # body
+        ellipse(ctx, cx, fy - 362, 30, 38); ctx.fill()                           # head
+        ellipse(ctx, cx - 4, fy - 330, 40, 60); ctx.fill()                       # hair to the shoulders
+        rrect(ctx, cx - 62, fy - 300, 22, 200, 10); ctx.fill(); rrect(ctx, cx + 40, fy - 300, 22, 210, 10); ctx.fill()
+        if eyes > 0:
+            e = ease(clamp(eyes))
+            for ex in (-11, 11):
+                glow(ctx, cx + ex, fy - 366, 26, '#FFFFFF', 0.55 * e)
+                setc(ctx, '#F4F7FA', e); ellipse(ctx, cx + ex, fy - 366, 5.5, 4); ctx.fill()
+        ctx.restore()
 
 def library_desk(ctx, t, led=0.0, red=0.0, talk=0.0, ripped=0.0, listen=0.0, phone=0.0):
     """library front desk in the dark, 'QUIET PLEASE' sign, a wall PA speaker above it; led 0..1 = speaker on,
@@ -1304,7 +1321,8 @@ def flashback(ctx, t, amt=1.0, label='THIS MORNING  8:51 AM'):
 
 
 # ---------------------------------------------------------------- Part 8 additions
-def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0.0, feet=1.0, phone=0.0, crouch=0.0):
+def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0.0, feet=1.0, phone=0.0, crouch=0.0,
+                  crowd=0.0, rattle=0.0):
     """the library's double doors from inside, in the dark. Each door has a tall narrow window onto the hallway
     (cold emergency light). silhouette 0..1 = a woman's shape (shoulder-length hair) standing in the left window;
     twitch 0..1 = sudden small head jerks; lean 0..1 = she moves right up to the glass; eyes 0..1 = white eyes;
@@ -1312,7 +1330,10 @@ def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0
     phone 0..1 (Part 9) = a ringing phone in the silhouette's hand: its screen glows at hip height in the window,
     flickering with the ring, and its light pulses under the doors.
     crouch 0..1 (Part 10) = she sinks down out of the window; her fingers' shadow (and the phone's light) reach into
-    the strip of light under the doors."""
+    the strip of light under the doors.
+    Part 12: crowd 0..1 = many heads packed behind both windows, white eyes, jostling; rattle 0..1 = the doors
+    shudder against the lock (leaves jump, handles shake, the gap between them flickers)."""
+    rj = rattle * (6 * math.sin(t * 47) + 4 * math.sin(t * 71)) if rattle > 0 else 0.0
     vgrad(ctx, 0, 0, W, H, '#121722', '#07090D')
     vgrad(ctx, 0, 1500, W, H - 1500, '#1E1A17', '#0B0A09')               # carpet
     # wall paneling
@@ -1323,10 +1344,14 @@ def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0
     poly(ctx, [(160, 1500), (920, 1500), (1080, 1900), (0, 1900)]); ctx.set_source(g); ctx.fill()
     # frame + doors
     setc(ctx, '#20170F'); ctx.rectangle(130, 360, 820, 1145); ctx.fill()
+    ctx.save(); ctx.translate(rj * 0.6, abs(rj) * 0.3)
     for x0 in (160, 545):
         vgrad(ctx, x0, 390, 375, 1105, '#3B2B1F', '#2A1E15')
         setc(ctx, '#2A1E15'); ctx.set_line_width(8); ctx.rectangle(x0 + 30, 1130, 315, 330); ctx.stroke()
     setc(ctx, '#140E09'); ctx.rectangle(535, 390, 10, 1110); ctx.fill()
+    if rattle > 0 and abs(rj) > 5:                                       # light flickers through the gap
+        setc(ctx, '#CFE6F0', 0.35 * rattle); ctx.rectangle(537, 390, 6, 1110); ctx.fill()
+    ctx.restore()
     # windows onto the hallway
     wins = ((265, 560, 165, 520), (650, 560, 165, 520))
     for (wx, wy, ww, wh) in wins:
@@ -1367,6 +1392,25 @@ def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0
                 ctx.set_line_width(5 * (1 - ph_)); setc(ctx, '#DDEBFF', 0.6 * (1 - ph_) * phone)
                 circle(ctx, 48, 212, 50 + ph_ * 130); ctx.stroke()
         ctx.restore()
+    if crowd > 0:                                                                  # heads packed behind the glass
+        import random as _r
+        rng = _r.Random(21)
+        for wi, (wx, wy, ww, wh) in enumerate(wins):
+            ctx.save(); ctx.rectangle(wx + rj * 0.6, wy, ww, wh); ctx.clip()
+            figs = [(rng.uniform(-60, 60), rng.uniform(-40, 220), rng.uniform(0.6, 1.25)) for _ in range(5)]
+            figs.sort(key=lambda f: f[2])
+            for k, (fx, fy, fs) in enumerate(figs):
+                bob = 10 * math.sin(t * (2.3 + k * 0.7) + k * 2 + wi) * crowd
+                cx, cy = wx + ww / 2 + fx + rj * 0.6, wy + 150 + fy + bob
+                a = crowd * (0.75 + 0.2 * (fs - 0.6) / 0.65)
+                setc(ctx, _mix('#0B1014', '#2C3E48', 0.5 - 0.4 * (fs - 0.6) / 0.65), a)
+                rrect(ctx, cx - 95 * fs, cy + 70 * fs, 190 * fs, 500 * fs, 70 * fs); ctx.fill()
+                ellipse(ctx, cx, cy - 10 * fs, 52 * fs, 64 * fs); ctx.fill()
+                e = crowd * (0.5 + 0.5 * (fs - 0.6) / 0.65)
+                for ex in (-19, 19):
+                    glow(ctx, cx + ex * fs, cy - 12 * fs, 34 * fs, '#FFFFFF', 0.4 * e)
+                    setc(ctx, '#F4F7FA', e); ellipse(ctx, cx + ex * fs, cy - 12 * fs, 9 * fs, 6 * fs); ctx.fill()
+            ctx.restore()
     for (wx, wy, ww, wh) in wins:                                                  # wired glass + reflection
         setc(ctx, '#FFFFFF', 0.05); ctx.set_line_width(2)
         for k in range(1, 9):
@@ -1379,6 +1423,7 @@ def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0
         setc(ctx, '#140E09'); ctx.set_line_width(14); ctx.rectangle(wx, wy, ww, wh); ctx.stroke()
     # pull handles
     for hx in (490, 590):
+        hx = hx + rj * (1.2 if hx < 540 else -1.0)
         setc(ctx, '#000000', 0.35); rrect(ctx, hx - 8, 930, 26, 300, 12); ctx.fill()
         setc(ctx, '#A9AFB6'); rrect(ctx, hx - 13, 920, 26, 300, 12); ctx.fill()
     # the gap under the doors: a strip of hallway light, two feet shadows in it
@@ -1394,7 +1439,8 @@ def library_doors(ctx, t, silhouette=1.0, twitch=0.0, lean=0.0, eyes=0.0, talk=0
             rrect(ctx, fx - 9, gy - 2, 18, 8 + 6 * k + (i % 2) * 3, 6); ctx.fill()
     if feet > 0:
         setc(ctx, '#05070A', 0.95 * feet)
-        for fx in (305, 395):
+        for fx in ((305, 395) if crowd <= 0 else (200, 265, 340, 420, 520, 600, 690, 770, 850)):
+            fx = fx + (8 * math.sin(t * 3 + fx) * crowd)
             rrect(ctx, fx - 32, gy - 1, 64, 14, 4); ctx.fill()
     if talk > 0:
         for r in range(3):
@@ -1936,12 +1982,17 @@ LOOKS['mom'] = dict(skin='#C68A5E', hair='#3A271C', hairstyle='long', jacket='#B
 
 
 # ---------------------------------------------------------------- Part 11 additions
-def gym_from_above(ctx, t, mom=(560, 1180), mom_up=0.0, officer_up=0.0, flash=0.0, people=1.0, dark_phone=0.0):
+def gym_from_above(ctx, t, mom=(560, 1180), mom_up=0.0, officer_up=0.0, flash=0.0, people=1.0, dark_phone=0.0,
+                   officer_walk=0.0, horde=0.0, horde_up=0.0, doors_open=0.0):
     """high angle from a second-floor library window: the gym's side doors (one held open onto black), the officer
     beside them, a police cruiser, and Mom (tan coat, dark shoulder-length hair) on the concrete below.
     mom = her (x, y); mom_up 0..1 = she tips her face up to the window; officer_up 0..1 = his face turns up (grey, white
     eyes); flash 0..1 = your flashlight's spot on the concrete around her; people 0..1 = the other parents near the door;
-    dark_phone 0..1 = a phone screen glowing in the black doorway."""
+    dark_phone 0..1 = a phone screen glowing in the black doorway.
+    Part 12: officer_walk 0..1 = the officer walks from the door straight toward you (down the frame, toward the
+    library); doors_open 0..1 = the left door swings open onto black too; horde 0..1 = the infected pour out of the
+    doors and spread across the concrete (staggered); horde_up 0..1 = every one of them tips its face up (grey, white
+    eyes) at the same instant."""
     vgrad(ctx, 0, 0, W, H, '#6A6E72', '#45484C')                                  # concrete
     setc(ctx, '#3A3D40', 0.5)
     y = 640
@@ -1961,6 +2012,12 @@ def gym_from_above(ctx, t, mom=(560, 1180), mom_up=0.0, officer_up=0.0, flash=0.
     setc(ctx, '#3A3F46'); ctx.rectangle(560, 420, 300, 225); ctx.fill()
     vgrad(ctx, 572, 432, 136, 213, '#8A929B', '#646C75')
     setc(ctx, '#010203'); ctx.rectangle(712, 432, 136, 213); ctx.fill()
+    if doors_open > 0:                                                            # the left door swings out too
+        u = ease(clamp(doors_open))
+        setc(ctx, '#010203'); ctx.rectangle(572, 432, 140, 213); ctx.fill()
+        poly(ctx, [(572, 432), (572 - 70 * u, 442), (572 - 74 * u, 690), (572, 645)])
+        vgrad(ctx, 490, 432, 90, 260, '#8A929B', '#5A6169')
+        poly(ctx, [(572, 432), (572 - 70 * u, 442), (572 - 74 * u, 690), (572, 645)]); ctx.fill()
     poly(ctx, [(848, 432), (900, 440), (905, 690), (848, 645)]); vgrad(ctx, 848, 432, 60, 260, '#8A929B', '#5A6169')
     poly(ctx, [(848, 432), (900, 440), (905, 690), (848, 645)]); ctx.fill()
     if dark_phone > 0:
@@ -2009,9 +2066,33 @@ def gym_from_above(ctx, t, mom=(560, 1180), mom_up=0.0, officer_up=0.0, flash=0.
     if people > 0:
         for k, (px_, py_, coat, hair) in enumerate(((700, 700, '#3E5C76', '#5A3A22'), (640, 760, '#6B6F78', '#151010'))):
             person(px_, py_, coat, hair, 0.8)
-    # the officer beside the open door
-    person(900, 715, '#1F2A3D', '#1E1A16', 0.85, cap=True, face=ease(clamp(officer_up)), skin='#A9A7A2',
-           white=officer_up > 0.3)
+    crowd = []
+    if horde > 0:                                                                 # the infected spilling out
+        import random as _r
+        rng = _r.Random(12)
+        coats = ['#3E5C76', '#6B6F78', '#7A4B8C', '#4B5D3A', '#B04A3A', '#D9772B', '#1F5E3A', '#E3B23C', '#5C626B',
+                 '#2F4F7A', '#8C6A2E']
+        hairs = ['#151010', '#2B1D16', '#5A2E1A', '#C79A4B', '#3A2E25', '#8E8E8E']
+        n = 46
+        for i in range(n):
+            tx, ty = rng.uniform(430, 1060), rng.uniform(700, 1560)
+            sx = rng.uniform(600, 840)
+            t0 = (i / n) * 0.75
+            u = ease(clamp((horde - t0) / 0.25))
+            if u <= 0:
+                continue
+            x = lerp(sx, tx, u) + 3 * math.sin(t * 1.4 + i); y = lerp(600, ty, u)
+            crowd.append((y, x, rng.choice(coats), rng.choice(hairs), rng.uniform(0.75, 0.95), rng.random() < 0.3))
+    ow = ease(clamp(officer_walk))
+    ox, oy = lerp(900, 820, ow), lerp(715, 1750, ow)
+    crowd.append((oy, ox, '#1F2A3D', '#1E1A16', 0.85 + 0.25 * ow, 'officer'))
+    crowd.sort(key=lambda c_: c_[0])
+    for (y_, x_, coat, hair, s_, kind) in crowd:
+        if kind == 'officer':
+            person(x_ + 4 * math.sin(t * 8) * ow, y_, coat, hair, s_, cap=True,
+                   face=max(ease(clamp(officer_up)), ease(clamp(horde_up))), skin='#A9A7A2', white=True if officer_up > 0.3 or horde_up > 0.3 else False)
+        else:
+            person(x_, y_, coat, hair, s_, face=ease(clamp(horde_up)), skin='#A9A7A2', white=True, long_hair=kind)
     # your flashlight's spot around Mom
     if flash > 0:
         g = cairo.RadialGradient(mom[0] - 30, mom[1] + 20, 10, mom[0] - 30, mom[1] + 20, 230)
