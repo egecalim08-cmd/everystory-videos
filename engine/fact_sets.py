@@ -1180,3 +1180,306 @@ def electric_eel(ctx, x, y, k, t=0.0, facing=1, spark=0.0, col='#3A3A30', length
                     ctx.line_to(cx, cy)
                 ctx.stroke()
     ctx.restore()
+
+
+# ================================================================ Antarctica ("What If You Woke Up in Antarctica?")
+# Flat white plateau under a low sun (light from the left, rim (-5, -3)), wind-carved sastrugi in perspective,
+# blowing snow, polar night with stars, thermometer, generic research station, emperor penguins (side view in cm,
+# 115 cm tall; top-down for packing), huddle, ghost skyscraper (828 m), breath puffs and frost.
+AN_SKY = ('#6A88AC', '#D6E1EB')          # day: top, horizon
+AN_NIGHT_SKY = ('#060C1C', '#1C2E4C')
+AN_ICE = ('#F2F6FA', '#C9D7E4')          # snow near horizon (lit), near camera (shaded)
+AN_SHADE = '#9FB3C8'
+AN_RNG = np.random.default_rng(1983)
+AN_SAS = [(float(AN_RNG.uniform(-3000, 3000)), float(AN_RNG.uniform(1.2, 30)), float(AN_RNG.uniform(0.6, 1.6)),
+           float(AN_RNG.uniform(-0.15, 0.15))) for _ in range(150)]
+AN_STARS = [(float(AN_RNG.uniform(0, 1080)), float(AN_RNG.uniform(0, 1)), float(AN_RNG.uniform(0.6, 2.4)),
+             float(AN_RNG.uniform(0, 6.28))) for _ in range(160)]
+AN_FLAKES = AN_RNG.uniform(0, 1, (220, 4))
+
+def _an(c_day, c_night, night):
+    return _mixc(c_day, c_night, night)
+
+def ice_plain(ctx, t, pan=0.0, night=0.0, horizon=1000, sun=1.0, aurora=0.0, sas=1.0, ridge=True, drift=0.0):
+    """the endless flat ice sheet: sky, low sun (day) or stars (night), faint ice rise on the horizon,
+    perspective sastrugi (wind ridges) sliding with `pan` (world px at the nearest row), ground drift"""
+    g = cairo.LinearGradient(0, -400, 0, horizon)
+    g.add_color_stop_rgba(0, *_an(AN_SKY[0], AN_NIGHT_SKY[0], night)); g.add_color_stop_rgba(1, *_an(AN_SKY[1], AN_NIGHT_SKY[1], night))
+    ctx.rectangle(-3000, -3000, 7000, horizon + 3000); ctx.set_source(g); ctx.fill()
+    if night > 0.3:
+        for (sx, sy, r, ph) in AN_STARS:
+            a = (night - 0.3) / 0.7 * (0.5 + 0.5 * math.sin(t * 1.3 + ph))
+            setc(ctx, '#FFFFFF', 0.8 * a); circle(ctx, sx, -300 + sy * (horizon + 200), r); ctx.fill()
+    if aurora > 0:                                                  # curtains: vertical rays hanging from a wavy hem
+        for j in range(2):
+            for k in range(0, 1200, 10):
+                x = k - 60
+                hem = horizon - 420 + j * 150 + 70 * math.sin(x * 0.006 + t * 0.35 + j * 2.1) + 25 * math.sin(x * 0.021 + t * 0.8)
+                ln = 260 + 120 * math.sin(x * 0.013 + j + t * 0.2)
+                br = (0.55 + 0.45 * math.sin(x * 0.05 + t * 1.1 + j)) * aurora
+                g2 = cairo.LinearGradient(0, hem - ln, 0, hem + 30)
+                g2.add_color_stop_rgba(0, 0.45, 0.4, 1.0, 0); g2.add_color_stop_rgba(0.7, 0.3, 1.0, 0.6, 0.16 * br)
+                g2.add_color_stop_rgba(0.9, 0.5, 1.0, 0.75, 0.28 * br); g2.add_color_stop_rgba(1, 0.3, 1.0, 0.6, 0)
+                ctx.rectangle(x, hem - ln, 11, ln + 30); ctx.set_source(g2); ctx.fill()
+    if sun > 0 and night < 0.8:
+        sx = 230 - pan * 0.02
+        glow(ctx, sx, horizon - 70, 420, '#FFF1D6', 0.42 * sun * (1 - night))
+        glow(ctx, sx, horizon - 70, 120, '#FFFFFF', 0.8 * sun * (1 - night))
+    if ridge:                                                       # a barely-there ice rise far away
+        setc(ctx, _an('#C8D4E0', '#2A3C58', night), 0.8)
+        ctx.move_to(-400, horizon)
+        for k in range(30):
+            x = -400 + k * 70
+            ctx.line_to(x, horizon - 10 - 8 * math.sin(k * 0.6 + pan * 0.0005) - 6 * math.sin(k * 1.7))
+        ctx.line_to(1500, horizon); ctx.close_path(); ctx.fill()
+    g = cairo.LinearGradient(0, horizon, 0, H + 200)
+    g.add_color_stop_rgba(0, *_an(AN_ICE[0], '#4A5E7C', night)); g.add_color_stop_rgba(1, *_an(AN_ICE[1], '#22324C', night))
+    ctx.rectangle(-3000, horizon, 7000, H + 3000); ctx.set_source(g); ctx.fill()
+    # sastrugi: long, low wind-carved ridges; lit face toward the sun (left), blue shadow falling right; far rows first
+    if sas > 0:
+        shc = _an('#8EA6C2', '#14223A', night); lit = _an('#FFFFFF', '#7088A8', night)
+        for (wx, z, w, sk) in sorted(AN_SAS, key=lambda s: -s[1]):
+            y = horizon + 900 / z
+            if y > H + 200:
+                continue
+            s = 1.0 / z
+            x = W / 2 + ((wx - pan) * s) % (6000 * s) - 3000 * s
+            L = 600 * w * s; hgt = 20 * w * s
+            ctx.save(); ctx.translate(x, y); ctx.rotate(sk * 0.15)
+            ctx.move_to(-L * 0.45, 0); ctx.curve_to(-L * 0.1, -hgt * 0.4, L * 0.25, hgt * 0.3, L * 0.6, hgt * 0.9)
+            ctx.curve_to(L * 0.2, hgt * 1.6, -L * 0.2, hgt * 1.0, -L * 0.45, 0); ctx.close_path()
+            setc(ctx, shc, 0.45 * sas); ctx.fill()
+            ctx.move_to(-L / 2, 0); ctx.curve_to(-L * 0.3, -hgt * 1.3, L * 0.1, -hgt * 1.5, L * 0.42, -hgt * 0.2)
+            ctx.curve_to(L * 0.1, -hgt * 0.1, -L * 0.2, hgt * 0.1, -L / 2, 0); ctx.close_path()
+            setc(ctx, lit, 0.9 * sas); ctx.fill()
+            ctx.restore()
+        for k in range(40):                                         # faint wind streaks combed across the surface
+            z = 1.5 + (k * 7.3) % 28
+            y = horizon + 900 / z
+            if y > H + 100:
+                continue
+            s = 1.0 / z
+            x = W / 2 + ((k * 977 - pan) * s) % (5000 * s) - 2500 * s
+            setc(ctx, shc, 0.18 * sas); ctx.set_line_width(max(1, 6 * s))
+            ctx.move_to(x - 900 * s, y); ctx.line_to(x + 900 * s, y + 20 * s); ctx.stroke()
+    # horizon haze
+    g = cairo.LinearGradient(0, horizon - 120, 0, horizon + 140)
+    hz = _an('#EEF3F8', '#30466A', night)
+    g.add_color_stop_rgba(0, hz[0], hz[1], hz[2], 0); g.add_color_stop_rgba(0.5, hz[0], hz[1], hz[2], 0.7); g.add_color_stop_rgba(1, hz[0], hz[1], hz[2], 0)
+    ctx.rectangle(-3000, horizon - 120, 7000, 260); ctx.set_source(g); ctx.fill()
+    if drift > 0:                                                   # snow snaking low across the surface
+        for k in range(26):
+            yy = horizon + 40 + (k * 97) % (H - horizon)
+            sp = 300 + (k % 5) * 120
+            xx = ((k * 331 + t * sp * drift) % 1800) - 400
+            ln = 260 + (yy - horizon) * 0.5
+            g3 = cairo.LinearGradient(xx, 0, xx + ln, 0)
+            g3.add_color_stop_rgba(0, 1, 1, 1, 0); g3.add_color_stop_rgba(0.5, 1, 1, 1, 0.35 * drift); g3.add_color_stop_rgba(1, 1, 1, 1, 0)
+            ctx.rectangle(xx, yy - 6, ln, 10 + (yy - horizon) * 0.02); ctx.set_source(g3); ctx.fill()
+
+def blizzard(ctx, t, amount=1.0, speed=1.0, night=0.0, angle=0.12, seed=0):
+    """horizontal blowing snow: streaked flakes + rolling white-out bands. amount 0..1.5"""
+    if amount <= 0:
+        return
+    col = '#FFFFFF' if night < 0.5 else '#D8E4F4'
+    for j, (u, v, r, sp) in enumerate(AN_FLAKES[: int(220 * min(1, amount))]):
+        vx = (900 + 1500 * sp) * speed
+        x = ((u * 1600 + t * vx + seed * 97) % 1700) - 300
+        y = (v * 2100 + x * angle) % 2100 - 90
+        ln = (18 + 60 * sp) * speed * min(1.5, amount)
+        rr = 1.5 + 3.5 * r
+        setc(ctx, col, (0.35 + 0.5 * r) * min(1, amount))
+        ctx.set_line_width(rr); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.move_to(x, y); ctx.line_to(x - ln, y - ln * angle); ctx.stroke()
+    for k in range(4):                                              # white-out bands
+        x = ((k * 520 + t * 700 * speed) % 2400) - 900
+        y = 300 + k * 430
+        g = cairo.RadialGradient(x, y, 0, x, y, 600)
+        c = hexc('#F4F8FC' if night < 0.5 else '#9DB0CC')
+        g.add_color_stop_rgba(0, c[0], c[1], c[2], 0.22 * min(1.2, amount)); g.add_color_stop_rgba(1, c[0], c[1], c[2], 0)
+        ctx.save(); ctx.translate(x, y); ctx.scale(2.2, 0.6); ctx.translate(-x, -y)
+        ctx.arc(x, y, 600, 0, 2 * math.pi); ctx.set_source(g); ctx.fill(); ctx.restore()
+
+def thermometer(ctx, x, y, h, val, vmin=-100.0, vmax=40.0, a=1.0, step=20, frost=0.0):
+    """a big glass thermometer, bulb centre at (x, y), tube height h. Liquid shows `val` degrees C."""
+    if a <= 0.01:
+        return
+    tw = h * 0.085; br = tw * 1.35
+    top = y - br - h
+    ctx.save()
+    ctx.push_group()
+    setc(ctx, '#0B1320', 0.55); rrect(ctx, x - tw / 2 - 14, top - 14, tw + 28, h + br + 14, (tw + 28) / 2); ctx.fill()
+    circle(ctx, x, y, br + 14); ctx.fill()
+    setc(ctx, '#E9F2FA', 0.92); rrect(ctx, x - tw / 2, top, tw, h + br, tw / 2); ctx.fill(); circle(ctx, x, y, br); ctx.fill()
+    f = clamp((val - vmin) / (vmax - vmin))
+    ly = y - br - h * f
+    liq = '#E63946' if val > 0 else '#3FA9F5'
+    setc(ctx, liq); rrect(ctx, x - tw * 0.28, ly, tw * 0.56, y - ly, tw * 0.28); ctx.fill(); circle(ctx, x, y, br * 0.78); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.55); rrect(ctx, x - tw * 0.36, top + tw * 0.3, tw * 0.14, h * 0.9, tw * 0.07); ctx.fill()
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(h * 0.042)
+    v = vmin
+    while v <= vmax + 0.01:
+        ty = y - br - h * (v - vmin) / (vmax - vmin)
+        setc(ctx, '#FFFFFF', 0.95); ctx.set_line_width(4)
+        ctx.move_to(x + tw / 2 + 8, ty); ctx.line_to(x + tw / 2 + 34, ty); ctx.stroke()
+        s_ = ('%d' % v).replace('-', '−')
+        ctx.move_to(x + tw / 2 + 44, ty + h * 0.014); ctx.text_path(s_)
+        setc(ctx, '#000000', 0.7); ctx.set_line_width(6); ctx.stroke_preserve(); setc(ctx, '#FFFFFF'); ctx.fill()
+        v += step
+    if frost > 0:
+        rng = np.random.default_rng(7)
+        for _ in range(int(60 * frost)):
+            fx = x + rng.uniform(-tw * 0.7, tw * 0.7); fy = rng.uniform(top, y + br)
+            setc(ctx, '#FFFFFF', 0.7); circle(ctx, fx, fy, rng.uniform(2, 7)); ctx.fill()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a)
+    ctx.restore()
+
+def frost_edges(ctx, k, seed=3, col='#E6F4FF'):
+    """ice crystals growing in from the frame edges (k 0..1)"""
+    if k <= 0:
+        return
+    g = cairo.RadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.7)
+    c = hexc(col)
+    g.add_color_stop_rgba(0, c[0], c[1], c[2], 0); g.add_color_stop_rgba(1, c[0], c[1], c[2], 0.55 * k)
+    ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+    rng = np.random.default_rng(seed)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    def branch(x, y, ang, L, depth):
+        if depth == 0 or L < 6:
+            return
+        x2, y2 = x + math.cos(ang) * L, y + math.sin(ang) * L
+        setc(ctx, '#FFFFFF', 0.75); ctx.set_line_width(max(1.2, depth * 1.1)); ctx.move_to(x, y); ctx.line_to(x2, y2); ctx.stroke()
+        for sgn in (-1, 1):
+            branch(lerp(x, x2, 0.5), lerp(y, y2, 0.5), ang + sgn * 1.0, L * 0.45, depth - 1)
+        branch(x2, y2, ang + rng.uniform(-0.3, 0.3), L * 0.7, depth - 1)
+    for _ in range(18):
+        side = rng.integers(0, 4)
+        if side == 0:
+            x, y, ang = rng.uniform(0, W), 0, math.pi / 2
+        elif side == 1:
+            x, y, ang = rng.uniform(0, W), H, -math.pi / 2
+        elif side == 2:
+            x, y, ang = 0, rng.uniform(0, H), 0
+        else:
+            x, y, ang = W, rng.uniform(0, H), math.pi
+        branch(x, y, ang + rng.uniform(-0.5, 0.5), rng.uniform(80, 200) * k, 5)
+
+def research_station(ctx, x, y, s, a=1.0):
+    """a generic polar station: red modules on stilts, a mast, lit windows (base centre x, y)"""
+    if a <= 0.01:
+        return
+    ctx.save(); ctx.push_group()
+    setc(ctx, '#3A3F48')
+    for dx in (-200, -110, 60, 150, 240):
+        ctx.rectangle(x + dx * s, y - 70 * s, 12 * s, 70 * s); ctx.fill()
+    for (mx, mw, mh, col) in ((-240, 250, 90, '#C8382E'), (20, 260, 110, '#D94A2E'), (-40, 80, 60, '#E7E2D6')):
+        setc(ctx, col); rrect(ctx, x + mx * s, y - (70 + mh) * s, mw * s, mh * s, 10 * s); ctx.fill()
+        setc(ctx, '#FFFFFF', 0.6); ctx.rectangle(x + mx * s, y - (70 + mh) * s, mw * s, 6 * s); ctx.fill()
+        for wj in range(int(mw // 50)):
+            setc(ctx, '#FFE7A0'); ctx.rectangle(x + (mx + 18 + wj * 50) * s, y - (70 + mh * 0.7) * s, 24 * s, 18 * s); ctx.fill()
+    setc(ctx, '#3A3F48'); ctx.set_line_width(5 * s)
+    ctx.move_to(x + 210 * s, y - 180 * s); ctx.line_to(x + 210 * s, y - 330 * s); ctx.stroke()
+    ctx.move_to(x + 190 * s, y - 300 * s); ctx.line_to(x + 230 * s, y - 300 * s); ctx.stroke()
+    setc(ctx, '#FF4040'); circle(ctx, x + 210 * s, y - 334 * s, 6 * s); ctx.fill()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
+
+PENG_BLACK, PENG_BACK2 = '#14161C', '#2A2F3A'
+
+def emperor(ctx, x, y, k, facing=1, t=0.0, head=0.0, night=0.0, sway=0.0, seed=0, eye=True):
+    """an emperor penguin, side view, feet at (x, y), ~115 cm tall at k px/cm.
+    head: -1 bill down .. +1 bill up (tilts the head); sway: small rocking."""
+    ctx.save(); ctx.translate(x, y); ctx.scale(k * facing, k)
+    ctx.rotate(0.03 * sway * math.sin(t * 1.4 + seed))
+    dk = lambda c: _mixc(c, '#0A1020', 0.55 * night)
+    # feet
+    setc(ctx, dk('#2A2A2E')); ellipse(ctx, 4, -1.5, 7, 2.2); ctx.fill(); ellipse(ctx, 12, -1, 6, 2); ctx.fill()
+    # body outline (head included), clipped fills
+    def body():
+        ctx.move_to(-3, -4)
+        ctx.curve_to(14, -4, 23, -20, 23, -46)
+        ctx.curve_to(23, -70, 17, -86, 13, -96)
+        ctx.curve_to(14, -102, 14, -108, 10, -112)
+        ctx.curve_to(6, -116, -3, -116, -7, -111)
+        ctx.curve_to(-10, -106, -10, -98, -12, -92)
+        ctx.curve_to(-19, -76, -22, -58, -22, -40)
+        ctx.curve_to(-22, -22, -20, -10, -14, -6)
+        ctx.line_to(-21, -3); ctx.line_to(-9, -3); ctx.close_path()
+    body()
+    ctx.save(); ctx.clip()
+    setc(ctx, dk(PENG_BLACK)); ctx.rectangle(-40, -130, 80, 130); ctx.fill()
+    # white belly band down the front
+    g = cairo.LinearGradient(-5, 0, 25, 0)
+    g.add_color_stop_rgba(0, *dk('#C9D2DC')); g.add_color_stop_rgba(0.5, *dk('#F7F8FA')); g.add_color_stop_rgba(1, *dk('#D8DEE6'))
+    ctx.move_to(12, -98); ctx.curve_to(6, -90, 3, -72, 4, -50); ctx.curve_to(5, -28, 6, -12, 8, -3)
+    ctx.line_to(40, -3); ctx.line_to(40, -98); ctx.close_path(); ctx.set_source(g); ctx.fill()
+    # pale yellow upper breast
+    g2 = cairo.LinearGradient(0, -100, 0, -70)
+    g2.add_color_stop_rgba(0, *dk('#F3D27A')); g2.add_color_stop_rgba(1, 0.97, 0.97, 0.98, 0)
+    ctx.rectangle(5, -100, 30, 32); ctx.set_source(g2); ctx.fill()
+    # back sheen
+    setc(ctx, dk(PENG_BACK2), 0.6); ellipse(ctx, -14, -60, 5, 30); ctx.fill()
+    ctx.restore()
+    # head tilt group: ear patch, eye, bill
+    ctx.save(); ctx.translate(2, -104); ctx.rotate(-0.25 * head); ctx.translate(-2, 104)
+    g3 = cairo.LinearGradient(0, -108, 0, -88)
+    g3.add_color_stop_rgba(0, *dk('#F5A623')); g3.add_color_stop_rgba(1, *dk('#F8E08A'))
+    ctx.move_to(-1, -106); ctx.curve_to(4, -108, 6, -101, 7, -94); ctx.curve_to(7, -90, 4, -89, 3, -92)
+    ctx.curve_to(1, -97, -2, -101, -1, -106); ctx.close_path(); ctx.set_source(g3); ctx.fill()
+    if eye:
+        setc(ctx, '#05060A'); circle(ctx, 7, -107.5, 1.6); ctx.fill()
+        setc(ctx, '#FFFFFF', 0.8); circle(ctx, 7.5, -108, 0.5); ctx.fill()
+    setc(ctx, dk('#0E0F13'))
+    ctx.move_to(11, -108.5); ctx.curve_to(20, -108, 30, -105, 36, -100.5); ctx.curve_to(30, -101.5, 20, -102.5, 12, -103); ctx.close_path(); ctx.fill()
+    setc(ctx, dk('#F08A5D'))
+    ctx.move_to(14, -103.4); ctx.curve_to(20, -103.2, 27, -102.2, 31, -101.2); ctx.curve_to(26, -100.8, 19, -101.2, 14, -101.6); ctx.close_path(); ctx.fill()
+    ctx.restore()
+    # flipper
+    setc(ctx, dk('#1C2028'))
+    ctx.move_to(-8, -82); ctx.curve_to(-3, -66, -1, -50, -4, -36); ctx.curve_to(-9, -46, -13, -64, -13, -80); ctx.close_path(); ctx.fill()
+    setc(ctx, dk('#3A404C'), 0.7); ctx.set_line_width(0.8)
+    ctx.move_to(-8, -82); ctx.curve_to(-3, -66, -1, -50, -4, -36); ctx.stroke()
+    ctx.restore()
+
+def emperor_top(ctx, x, y, s, ang=0.0, night=0.0):
+    """an emperor penguin seen from straight above (s = px per cm), facing `ang`"""
+    dk = lambda c: _mixc(c, '#0A1020', 0.55 * night)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(s, s)
+    setc(ctx, '#000000', 0.25); ellipse(ctx, 3, 3, 21, 16); ctx.fill()
+    setc(ctx, dk('#F2F4F6')); ellipse(ctx, 4, 0, 19, 15); ctx.fill()          # belly edge seen from above
+    setc(ctx, dk(PENG_BLACK)); ellipse(ctx, -2, 0, 18, 14); ctx.fill()       # back
+    setc(ctx, dk('#1C2028')); ellipse(ctx, -3, -14, 9, 3); ctx.fill(); ellipse(ctx, -3, 14, 9, 3); ctx.fill()   # flippers
+    setc(ctx, dk(PENG_BLACK)); circle(ctx, 12, 0, 8); ctx.fill()             # head
+    setc(ctx, dk('#F5A623')); ellipse(ctx, 10, -6.5, 4, 2); ctx.fill(); ellipse(ctx, 10, 6.5, 4, 2); ctx.fill()
+    setc(ctx, dk('#0E0F13')); poly(ctx, [(18, -2), (29, 0), (18, 2)]); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.25); ellipse(ctx, -6, -4, 8, 4); ctx.fill()
+    ctx.restore()
+
+def skyscraper(ctx, x, y, k, a=1.0, col='#BFD8FF'):
+    """a generic 828 m stepped supertall as a ghost outline (base centre x, y; k px per metre)"""
+    if a <= 0.01:
+        return
+    tiers = [(0, 160), (160, 120), (300, 90), (430, 64), (540, 40), (640, 22), (730, 8)]
+    ctx.save()
+    pts_l, pts_r = [], []
+    for j, (h0, w) in enumerate(tiers):
+        h1 = tiers[j + 1][0] if j + 1 < len(tiers) else 828
+        pts_l += [(x - w / 2 * k, y - h0 * k), (x - w / 2 * k, y - h1 * k)]
+        pts_r += [(x + w / 2 * k, y - h0 * k), (x + w / 2 * k, y - h1 * k)]
+    outline = pts_l + [(x, y - 828 * k)] + pts_r[::-1]
+    poly(ctx, outline); setc(ctx, col, 0.16 * a); ctx.fill_preserve()
+    setc(ctx, col, 0.95 * a); ctx.set_line_width(4); ctx.stroke()
+    ctx.restore()
+
+def breath(ctx, x, y, s, t, a=1.0, dirx=1.0, period=2.2):
+    """a fog puff from the mouth every `period` seconds, drifting with the wind"""
+    for j in range(3):
+        u = ((t + j * 0.18) % period) / period
+        if u > 0.6:
+            continue
+        v = u / 0.6
+        px = x + dirx * v * 120 * s; py = y - v * 30 * s
+        rr = (14 + 40 * v) * s
+        g = cairo.RadialGradient(px, py, 0, px, py, rr)
+        g.add_color_stop_rgba(0, 1, 1, 1, 0.45 * a * (1 - v)); g.add_color_stop_rgba(1, 1, 1, 1, 0)
+        ctx.arc(px, py, rr, 0, 2 * math.pi); ctx.set_source(g); ctx.fill()
