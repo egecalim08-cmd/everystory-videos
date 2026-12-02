@@ -685,3 +685,498 @@ def trex_tooth(ctx, x, y, k, a=1.0):
         yy = -2 - j * 2.4
         ctx.move_to(12 - j * 0.6, yy); ctx.line_to(13.5 - j * 0.6, yy - 1.2); ctx.stroke()
     ctx.restore()
+
+
+# ================================================================ Amazon rainforest (What If You Woke Up in the Amazon?)
+# One light direction everywhere: the sun is high and to the upper LEFT (matches Cine rim offsets (-5, -4)), so trunks
+# are lit on their left edge and light shafts slant down to the right.
+JG_TOP, JG_MID, JG_GLOW = '#07130C', '#2C4A2E', '#8FA56A'
+JG_FOG = '#8EA584'
+JG_BARK, JG_BARK_L, JG_BARK_D = '#4A4433', '#6E6A50', '#221F16'
+JG_LEAF = ('#16301C', '#1E3D22', '#27502A', '#2F5E30', '#3B6E36')
+JG_MOSS = '#5E7A3A'
+JG_GROUND = ('#3A3222', '#1A150D')
+_JR = np.random.default_rng(2026)
+
+def _jmix(c, night):
+    """towards a blue-black dusk"""
+    return _mixc(c, '#06090F', night * 0.75)
+
+def liana(ctx, x0, y0, x1, y1, sag=200, w=7, col='#2A2A1C', t=0.0, seed=0, leaves=True):
+    """a hanging vine between two points (sags under its own weight), with a few small leaves"""
+    sw = 6 * math.sin(t * 0.8 + seed)
+    mx, my = (x0 + x1) / 2 + sw, max(y0, y1) + sag
+    ctx.save(); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    setc(ctx, col); ctx.set_line_width(w)
+    ctx.move_to(x0, y0); ctx.curve_to(lerp(x0, mx, 0.6), lerp(y0, my, 0.9), lerp(x1, mx, 0.6), lerp(y1, my, 0.9), x1, y1); ctx.stroke()
+    if leaves:
+        for j in range(1, 9):
+            u = j / 9
+            # point on the cubic
+            ax, ay = lerp(x0, mx, 0.6), lerp(y0, my, 0.9)
+            bx, by = lerp(x1, mx, 0.6), lerp(y1, my, 0.9)
+            px = (1 - u) ** 3 * x0 + 3 * (1 - u) ** 2 * u * ax + 3 * (1 - u) * u * u * bx + u ** 3 * x1
+            py = (1 - u) ** 3 * y0 + 3 * (1 - u) ** 2 * u * ay + 3 * (1 - u) * u * u * by + u ** 3 * y1
+            a = (j * 2.1 + seed) % 6.28
+            setc(ctx, _darken(col, 1.6)); ctx.save(); ctx.translate(px, py); ctx.rotate(a)
+            ellipse(ctx, w * 1.8, 0, w * 2.0, w * 0.9); ctx.fill(); ctx.restore()
+    ctx.restore()
+
+def hang_vine(ctx, x, y0, L, w=6, col='#2A2A1C', t=0.0, seed=0):
+    """a vine hanging straight down from the canopy, swaying very slightly"""
+    sw = 10 * math.sin(t * 0.7 + seed)
+    ctx.save(); setc(ctx, col); ctx.set_line_width(w); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.move_to(x, y0); ctx.curve_to(x + sw * 0.3, y0 + L * 0.4, x + sw, y0 + L * 0.7, x + sw * 1.2, y0 + L); ctx.stroke()
+    ctx.restore()
+
+def jungle_trunk(ctx, x, y, w, top=-300, buttress=1.0, seed=0, night=0.0, fog=0.0, moss=True):
+    """a big rainforest trunk standing at (x, y) up to y=top, with plank buttress roots. lit from the left."""
+    rng = np.random.default_rng(seed)
+    base = _jmix(_mixc(JG_BARK, JG_FOG, fog), night)
+    lite = _jmix(_mixc(JG_BARK_L, JG_FOG, fog), night)
+    dark = _jmix(_mixc(JG_BARK_D, JG_FOG, fog * 0.8), night)
+    # buttresses first (behind the trunk's front face): thin triangular fins that curve out to the ground
+    if buttress > 0:
+        for (side, reach, hgt, sh) in ((-1, 2.1, 0.75, 0.0), (1, 2.4, 0.9, 0.35), (-1, 1.1, 1.1, 0.25), (1, 1.2, 0.6, 0.6)):
+            R = w * reach * buttress * rng.uniform(0.85, 1.15)
+            Hh = w * 2.6 * hgt * buttress * rng.uniform(0.85, 1.1)
+            x0 = x + side * w * 0.35
+            setc(ctx, _mixc(lite if side < 0 else dark, base, sh))
+            ctx.move_to(x0, y - Hh)
+            ctx.curve_to(x0 + side * R * 0.15, y - Hh * 0.35, x0 + side * R * 0.55, y - 6, x0 + side * R, y + 4)
+            ctx.line_to(x0 - side * w * 0.3, y + 4); ctx.close_path(); ctx.fill()
+            setc(ctx, dark, 0.5); ctx.set_line_width(max(1.5, w * 0.03))
+            ctx.move_to(x0, y - Hh); ctx.curve_to(x0 + side * R * 0.15, y - Hh * 0.35, x0 + side * R * 0.55, y - 6, x0 + side * R, y + 4)
+            ctx.stroke()
+    # trunk: very slight taper, gradient lit from the left
+    g = cairo.LinearGradient(x - w / 2, 0, x + w / 2, 0)
+    g.add_color_stop_rgba(0, *lite); g.add_color_stop_rgba(0.35, *base); g.add_color_stop_rgba(1, *dark)
+    ctx.move_to(x - w / 2, y + 4); ctx.line_to(x - w * 0.42, top); ctx.line_to(x + w * 0.42, top); ctx.line_to(x + w / 2, y + 4)
+    ctx.close_path(); ctx.set_source(g); ctx.fill()
+    # bark: long vertical fissures
+    ctx.save(); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for j in range(int(5 + w / 30)):
+        fx = x + rng.uniform(-0.38, 0.38) * w
+        y0 = rng.uniform(top, y - 50); L = rng.uniform(150, 600)
+        setc(ctx, dark, 0.45); ctx.set_line_width(max(1.5, w * 0.025))
+        ctx.move_to(fx, y0); ctx.curve_to(fx + 4, y0 + L * 0.3, fx - 4, y0 + L * 0.6, fx + 2, min(y, y0 + L)); ctx.stroke()
+    ctx.restore()
+    if moss:                                                     # moss and epiphytes on the lit side
+        mc = _jmix(_mixc(JG_MOSS, JG_FOG, fog), night)
+        for j in range(int(4 + w / 40)):
+            my = rng.uniform(top + 100, y - 80)
+            setc(ctx, mc, 0.7); ellipse(ctx, x - w * 0.38 + rng.uniform(0, w * 0.2), my, w * rng.uniform(0.1, 0.2), rng.uniform(20, 60)); ctx.fill()
+
+def broad_leaf(ctx, x, y, L, ang, col, vein=True, droop=0.25):
+    """one big rainforest leaf (heart/elephant-ear shape) from its stem base at (x, y)"""
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang)
+    w = L * 0.42
+    ctx.move_to(0, 0)
+    ctx.curve_to(w * 0.9, -L * 0.1, w * 1.0, -L * 0.55, 0, -L)
+    ctx.curve_to(-w * 1.0, -L * 0.55, -w * 0.9, -L * 0.1, 0, 0)
+    ctx.close_path()
+    g = cairo.LinearGradient(-w, 0, w, 0)
+    c = _col(col)
+    g.add_color_stop_rgba(0, min(1, c[0] * 1.35), min(1, c[1] * 1.35), min(1, c[2] * 1.35), 1); g.add_color_stop_rgba(1, c[0] * 0.75, c[1] * 0.75, c[2] * 0.75, 1)
+    ctx.set_source(g); ctx.fill()
+    if vein:
+        setc(ctx, _darken(col, 0.6), 0.6); ctx.set_line_width(max(1.2, L * 0.012))
+        ctx.move_to(0, 0); ctx.line_to(0, -L * 0.95); ctx.stroke()
+        for j in range(1, 6):
+            u = j / 6
+            for sd in (-1, 1):
+                ctx.move_to(0, -L * u * 0.9); ctx.line_to(sd * w * 0.6 * math.sin(math.pi * u), -L * u * 0.9 - L * 0.12); ctx.stroke()
+    ctx.restore()
+
+def understory(ctx, x, y, s, t=0.0, seed=0, night=0.0, fog=0.0, n=7):
+    """a clump of big understory leaves on stems, rooted at (x, y); s=1 -> ~500 px tall"""
+    rng = np.random.default_rng(seed)
+    for k in range(n):
+        a = -math.pi / 2 + (k - (n - 1) / 2) / n * 2.0 + rng.uniform(-0.15, 0.15) + 0.03 * math.sin(t * 1.1 + k + seed)
+        L = s * rng.uniform(300, 480)
+        ex, ey = x + math.cos(a) * L * 0.75, y + math.sin(a) * L * 0.75
+        col = _jmix(_mixc(JG_LEAF[(k + seed) % len(JG_LEAF)], JG_FOG, fog), night)
+        setc(ctx, _darken(col, 0.8)); ctx.set_line_width(5 * s)
+        ctx.move_to(x, y); ctx.curve_to(x + math.cos(a) * L * 0.3, y + math.sin(a) * L * 0.4, ex, ey - 20 * s, ex, ey); ctx.stroke()
+        broad_leaf(ctx, ex, ey, L * 0.62, a + math.pi / 2 + (0.5 if a > -math.pi / 2 else -0.5), col)
+
+def jungle_ground(ctx, x0, x1, y, depth=900, night=0.0, seed=4, litter=True):
+    """dark leaf-litter floor from y down (a local ground patch for the character layer too)"""
+    g = cairo.LinearGradient(0, y, 0, y + depth)
+    g.add_color_stop_rgba(0, *_jmix(JG_GROUND[0], night)); g.add_color_stop_rgba(1, *_jmix(JG_GROUND[1], night))
+    ctx.move_to(x0, y + 8)
+    for k in range(int((x1 - x0) / 60) + 2):
+        ctx.line_to(x0 + k * 60, y + 6 * math.sin(k * 1.9 + seed))
+    ctx.line_to(x1, y + depth); ctx.line_to(x0, y + depth); ctx.close_path(); ctx.set_source(g); ctx.fill()
+    if litter:
+        rng = np.random.default_rng(seed)
+        for _ in range(int((x1 - x0) / 9)):
+            lx = rng.uniform(x0, x1); ly = y + rng.uniform(5, depth) ** 1.0
+            sc = 0.4 + (ly - y) / depth * 1.4
+            setc(ctx, _jmix(rng.choice(['#5A4A2A', '#6E5A30', '#4A3E24', '#3E4A26', '#7A6236']), night), 0.75)
+            ctx.save(); ctx.translate(lx, ly); ctx.rotate(rng.uniform(0, 3.14)); ellipse(ctx, 0, 0, 16 * sc, 6 * sc); ctx.fill(); ctx.restore()
+
+def _canopy_ceiling(ctx, t, pan, night, y=420, seed=7):
+    rng = np.random.default_rng(seed)
+    for row, (yy, rr, col) in enumerate(((y - 260, 260, JG_LEAF[0]), (y - 120, 200, JG_LEAF[1]), (y, 150, JG_LEAF[2]))):
+        for k in range(26):
+            x = -1400 + k * 150 + rng.uniform(-40, 40) - (pan * (0.3 + 0.2 * row)) % 150
+            r = rr * rng.uniform(0.7, 1.2)
+            sw = 5 * math.sin(t * 0.8 + k + row)
+            setc(ctx, _jmix(col, night)); circle(ctx, x + sw, yy + rng.uniform(-50, 50), r); ctx.fill()
+            setc(ctx, _jmix('#4E7A3E', night), 0.12); circle(ctx, x + sw - r * 0.3, yy - r * 0.3, r * 0.45); ctx.fill()
+
+def light_shafts(ctx, t, xs=(160, 470, 820), a=0.16, night=0.0, top=250):
+    """thin god rays from canopy gaps, slanting down-right (sun upper left)"""
+    if night >= 1 or a <= 0:
+        return
+    for j, x in enumerate(xs):
+        flick = 0.75 + 0.25 * math.sin(t * 0.9 + j * 2)
+        aa = a * flick * (1 - night)
+        L = 1700
+        dx = L * 0.32
+        g = cairo.LinearGradient(x, top, x + dx, top + L)
+        g.add_color_stop_rgba(0, 1, 0.96, 0.75, aa); g.add_color_stop_rgba(0.7, 1, 0.95, 0.75, aa * 0.4); g.add_color_stop_rgba(1, 1, 0.95, 0.75, 0)
+        w0, w1 = 18 + 6 * j, 80 + 30 * j
+        poly(ctx, [(x - w0, top), (x + w0, top), (x + dx + w1, top + L), (x + dx - w1, top + L)])
+        ctx.set_source(g); ctx.fill()
+
+# layer specs: parallax, trunk width range, base y, fog, count, span
+JG_LAYERS = []
+for (par, wr, by, fog, n, span) in ((0.2, (22, 40), 1240, 0.72, 16, 2600), (0.45, (50, 90), 1300, 0.45, 10, 3000),
+                                    (0.75, (190, 300), 1420, 0.2, 6, 3600)):
+    xs = np.sort(_JR.uniform(-span / 2, span / 2, n))
+    JG_LAYERS.append((par, by, fog, [(float(x), float(_JR.uniform(*wr)), int(_JR.integers(0, 999))) for x in xs]))
+
+def jungle(ctx, t, pan=0.0, night=0.0, haze=1.0, shafts=0.16, layers=(0, 1, 2), ground=True, vines=True, dy=0.0, ceiling=True):
+    """the Amazon floor backdrop: dark canopy ceiling, misty layered trunks with buttresses and lianas, leaf litter.
+    pan = sideways camera move in px (parallax). night 0..1 -> dusk-dark blue-green. dy shifts everything down."""
+    ctx.save(); ctx.translate(0, dy)
+    g = cairo.LinearGradient(0, -400, 0, 1300)
+    g.add_color_stop_rgba(0, *_jmix(JG_TOP, night)); g.add_color_stop_rgba(0.45, *_jmix(JG_MID, night)); g.add_color_stop_rgba(1, *_jmix(JG_GLOW, night))
+    ctx.rectangle(-2000, -2400, W + 4000, 3800); ctx.set_source(g); ctx.fill()
+    glow(ctx, 380 - pan * 0.1, 900, 700, '#CFE0A0', 0.35 * (1 - night))           # misty brightness deep in the forest
+    if ground:
+        jungle_ground(ctx, -2000, W + 2000, 1220, 1400, night, seed=1, litter=False)
+    for li in layers:
+        par, by, fog, trunks = JG_LAYERS[li]
+        for (x, w, sd) in trunks:
+            xx = x + W / 2 - pan * par
+            if -500 < xx < W + 500:
+                jungle_trunk(ctx, xx, by, w, top=-600, buttress=0.6 + 0.2 * li, seed=sd, night=night, fog=fog * haze, moss=li > 0)
+        if vines and li >= 1:
+            for k, (x, w, sd) in enumerate(trunks[:-1]):
+                xx = x + W / 2 - pan * par
+                nx = trunks[k + 1][0] + W / 2 - pan * par
+                if -600 < xx < W + 600 and nx - xx < 900:
+                    liana(ctx, xx + w * 0.3, 120 + 80 * (sd % 3), nx - trunks[k + 1][1] * 0.3, 260 + 60 * (sd % 2), sag=150 + sd % 200,
+                          w=4 + 2 * li, col=_jmix(_mixc('#2A2A1C', JG_FOG, fog * haze), night), t=t, seed=sd, leaves=li == 2)
+                    hang_vine(ctx, xx + w * 0.6, 0, 500 + sd % 500, w=2 + 2 * li, col=_jmix(_mixc('#262818', JG_FOG, fog * haze), night), t=t, seed=sd)
+        # understory band for this layer
+        rng = np.random.default_rng(10 + li)
+        for k in range(14):
+            ux = -700 + k * 200 + rng.uniform(-60, 60) - (pan * par) % 200
+            if -300 < ux < W + 300:
+                understory(ctx, ux, by + 10, (0.3 + 0.15 * li) * rng.uniform(0.8, 1.2), t, seed=k + li * 20, night=night, fog=fog * haze * 0.9, n=6)
+        if fog * haze > 0:                                       # haze between layers
+            fc = _jmix(JG_FOG, night)
+            g = cairo.LinearGradient(0, -400, 0, by + 100)
+            g.add_color_stop_rgba(0, fc[0], fc[1], fc[2], 0.0); g.add_color_stop_rgba(0.55, fc[0], fc[1], fc[2], fog * haze * 0.35)
+            g.add_color_stop_rgba(1, fc[0], fc[1], fc[2], fog * haze * 0.6)
+            ctx.rectangle(-2000, -2400, W + 4000, by + 2600); ctx.set_source(g); ctx.fill()
+    if ceiling:
+        _canopy_ceiling(ctx, t, pan, night)
+    light_shafts(ctx, t, a=shafts * haze, night=night, top=260)
+    ctx.restore()
+
+def jungle_up(ctx, t, sway=1.0, night=0.0):
+    """lying on your back: enormous trunks rising to a nearly closed canopy, a few bright pinholes of sky"""
+    g = cairo.RadialGradient(560, 700, 30, 560, 700, 1200)
+    g.add_color_stop_rgba(0, *_jmix('#DDE8B0', night)); g.add_color_stop_rgba(0.12, *_jmix('#6E8A50', night)); g.add_color_stop_rgba(1, *_jmix('#0A1A0E', night))
+    ctx.rectangle(-600, -600, W + 1200, H + 1200); ctx.set_source(g); ctx.fill()
+    rng = np.random.default_rng(31)
+    for k in range(8):                                              # trunks converge toward the vanishing point
+        a = k / 8 * 2 * math.pi + 0.35
+        bx, byy = 560 + math.cos(a) * 1500, 700 + math.sin(a) * 1700
+        w0 = rng.uniform(150, 260)
+        tx, ty = 560 + math.cos(a) * 170, 700 + math.sin(a) * 190
+        nx, ny = -math.sin(a), math.cos(a)
+        g = cairo.LinearGradient(bx - nx * w0, byy - ny * w0, bx + nx * w0, byy + ny * w0)
+        g.add_color_stop_rgba(0, *_jmix(JG_BARK_L, night)); g.add_color_stop_rgba(0.4, *_jmix(JG_BARK, night)); g.add_color_stop_rgba(1, *_jmix(JG_BARK_D, night))
+        poly(ctx, [(bx - nx * w0, byy - ny * w0), (tx - nx * 10, ty - ny * 10), (tx + nx * 10, ty + ny * 10), (bx + nx * w0, byy + ny * w0)])
+        ctx.set_source(g); ctx.fill()
+    for k in range(110):                                            # leaf masses swallowing the sky
+        a = rng.uniform(0, 2 * math.pi); r = rng.uniform(120, 1300)
+        x = 560 + math.cos(a) * r + 8 * sway * math.sin(t * 1.0 + k)
+        y = 700 + math.sin(a) * r * 1.15
+        rr = rng.uniform(70, 200) * (0.4 + r / 1000)
+        setc(ctx, _jmix(JG_LEAF[k % len(JG_LEAF)], night), 0.97); circle(ctx, x, y, rr); ctx.fill()
+        setc(ctx, _jmix('#5E8A44', night), 0.15); circle(ctx, x - rr * 0.3, y - rr * 0.3, rr * 0.5); ctx.fill()
+    for k in range(9):                                              # pinholes of sky
+        a = rng.uniform(0, 2 * math.pi); r = rng.uniform(40, 420)
+        x, y = 560 + math.cos(a) * r, 700 + math.sin(a) * r
+        glow(ctx, x, y, 40, '#FFFDE8', 0.5 * (1 - night)); setc(ctx, '#FFFDEB', 0.85 * (1 - night)); circle(ctx, x, y, rng.uniform(5, 12)); ctx.fill()
+    for k in range(5):                                              # vines hanging toward you
+        x = rng.uniform(100, 1000)
+        hang_vine(ctx, x, -100, rng.uniform(600, 1100), w=8, col=_jmix('#1A2412', night), t=t, seed=k)
+
+def emergent_tree(ctx, x, y, k, night=0.0, seed=3, t=0.0):
+    """a ~45 m Amazon canopy giant drawn to scale at k px/cm (base at x, y)"""
+    H_ = 4500 * k
+    w = 160 * k
+    rng = np.random.default_rng(seed)
+    jungle_trunk(ctx, x, y, w * 1.0, top=y - H_ * 0.82, buttress=1.0, seed=seed, night=night, moss=True)
+    for (bx, by, sd) in ((-1, 0.72, 1), (1, 0.66, 2), (-1, 0.8, 3), (1, 0.79, 4)):         # main limbs
+        setc(ctx, _jmix(JG_BARK, night)); ctx.set_line_width(w * 0.35); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.move_to(x, y - H_ * by); ctx.curve_to(x + bx * w * 2, y - H_ * (by + 0.05), x + bx * w * 4, y - H_ * (by + 0.08), x + bx * w * 6, y - H_ * 0.9); ctx.stroke()
+    R = 1100 * k
+    for j in range(40):                                             # umbrella crown
+        a = rng.uniform(0, math.pi); r = rng.uniform(0.2, 1.0)
+        cx = x + math.cos(a) * R * 1.3 * r; cy = y - H_ * 0.9 - math.sin(a) * R * 0.45 * r
+        rr = R * rng.uniform(0.22, 0.38)
+        sw = 4 * math.sin(t * 0.8 + j)
+        setc(ctx, _jmix(_darken(JG_LEAF[j % 5], 0.85), night)); circle(ctx, cx + sw, cy + rr * 0.15, rr); ctx.fill()
+        setc(ctx, _jmix(JG_LEAF[(j + 2) % 5], night)); circle(ctx, cx + sw - rr * 0.1, cy, rr * 0.88); ctx.fill()
+        setc(ctx, _jmix('#7FA45A', night), 0.25); circle(ctx, cx + sw - rr * 0.35, cy - rr * 0.35, rr * 0.4); ctx.fill()
+
+def tower(ctx, x, y, k, floors=15, a=1.0, col='#BFD8FF'):
+    """a ghost outline of a building, 3 m per floor, drawn to scale (base centre at x, y)"""
+    if a <= 0.01:
+        return
+    fh = 300 * k
+    w = 1200 * k
+    H_ = fh * floors
+    ctx.save()
+    setc(ctx, col, 0.14 * a); ctx.rectangle(x - w / 2, y - H_, w, H_); ctx.fill()
+    setc(ctx, col, 0.9 * a); ctx.set_line_width(4); ctx.rectangle(x - w / 2, y - H_, w, H_); ctx.stroke()
+    ctx.set_line_width(2)
+    for f in range(1, floors):
+        setc(ctx, col, 0.45 * a); ctx.move_to(x - w / 2, y - f * fh); ctx.line_to(x + w / 2, y - f * fh); ctx.stroke()
+    for f in range(floors):                                         # windows
+        for c in range(4):
+            setc(ctx, col, 0.35 * a); ctx.rectangle(x - w / 2 + w * (0.08 + c * 0.23), y - (f + 1) * fh + fh * 0.25, w * 0.14, fh * 0.45); ctx.fill()
+    ctx.restore()
+
+def canopy_aerial(ctx, t, pan=0.0, river=True, night=0.0, horizon=520):
+    """from high above: a sea of tree crowns to the horizon, mist, a brown river snaking through"""
+    g = cairo.LinearGradient(0, 0, 0, horizon + 60)
+    g.add_color_stop_rgba(0, *_jmix('#9DB4C4', night)); g.add_color_stop_rgba(1, *_jmix('#E2E6D2', night))
+    ctx.rectangle(-1000, -1000, W + 2000, horizon + 1100); ctx.set_source(g); ctx.fill()
+    glow(ctx, 260, horizon - 300, 500, '#FFF6D8', 0.4 * (1 - night))
+    g = cairo.LinearGradient(0, horizon, 0, H + 600)
+    g.add_color_stop_rgba(0, *_jmix('#7C9474', night)); g.add_color_stop_rgba(1, *_jmix('#1C3A1E', night))
+    ctx.rectangle(-1000, horizon, W + 2000, H + 1600); ctx.set_source(g); ctx.fill()
+    rng = np.random.default_rng(77)
+    rows = 34
+    for r in range(rows):                                          # far rows first
+        u = r / (rows - 1)
+        yy = horizon + (u ** 1.8) * (H + 500 - horizon)
+        rr = lerp(10, 170, u ** 1.5)
+        fogk = (1 - u) ** 1.6
+        n = int(W / (rr * 1.3)) + 6
+        off = rng.uniform(0, rr * 1.4) - (pan * (0.2 + u)) % (rr * 1.4)
+        for j in range(n):
+            x = -rr * 2 + j * rr * 1.4 + off + rng.uniform(-rr * 0.3, rr * 0.3)
+            y = yy + rng.uniform(-rr * 0.3, rr * 0.3)
+            base = _mixc(JG_LEAF[int(rng.integers(1, 5))], '#B8C4B0', fogk * 0.85)
+            setc(ctx, _jmix(_darken(base, 0.7), night)); circle(ctx, x, y + rr * 0.18, rr); ctx.fill()
+            setc(ctx, _jmix(base, night)); circle(ctx, x - rr * 0.06, y, rr * 0.9); ctx.fill()
+            setc(ctx, _jmix(_mixc('#9CC27A', '#D6DCC8', fogk), night), 0.35); circle(ctx, x - rr * 0.35, y - rr * 0.35, rr * 0.38); ctx.fill()
+        if river and abs(r - 20) < 0.5:
+            pass
+    if river:                                                      # a meandering brown river on top of the crowns' gaps
+        ctx.save()
+        pts = []
+        for j in range(60):
+            u = j / 59
+            yy = horizon + (u ** 1.8) * (H + 500 - horizon)
+            wid = lerp(2, 85, u ** 1.5)
+            xx = 540 + math.sin(u * 7.0 + 0.6) * lerp(60, 420, u) - pan * (0.2 + u) * 0.3
+            pts.append((xx, yy, wid))
+        ctx.move_to(pts[0][0] - pts[0][2], pts[0][1])
+        for (xx, yy, wid) in pts:
+            ctx.line_to(xx - wid, yy)
+        for (xx, yy, wid) in reversed(pts):
+            ctx.line_to(xx + wid, yy)
+        ctx.close_path()
+        g = cairo.LinearGradient(0, horizon, 0, H)
+        g.add_color_stop_rgba(0, *_jmix('#B8BCB4', night)); g.add_color_stop_rgba(0.25, *_jmix('#8A7A5C', night)); g.add_color_stop_rgba(1, *_jmix('#5A4428', night))
+        ctx.set_source_rgba(*_jmix('#14240F', night)); ctx.set_line_width(14); ctx.stroke_preserve()
+        ctx.set_source(g); ctx.fill()
+        for j in range(4, 58, 2):                                  # sky glints on the moving water
+            xx, yy, wid = pts[j]
+            ph = (t * 0.6 + j * 0.37) % 1.0
+            setc(ctx, '#EEF2F0', 0.45 * math.sin(math.pi * ph) * (1 - night))
+            ctx.rectangle(xx - wid * 0.5 + wid * 0.6 * math.sin(j), yy, wid * 0.5, max(1.5, wid * 0.06)); ctx.fill()
+        ctx.restore()
+    for k in range(5):                                             # drifting mist banks
+        y = horizon + 60 + k * 170
+        x = ((k * 400 + t * 12) % 2000) - 500
+        setc(ctx, '#F2F2EA', 0.16 * (1 - night)); ellipse(ctx, x, y, 520, 40 + 10 * k); ctx.fill()
+
+# ---------------------------------------------------------------- Amazon animals (generic, drawn to scale where used)
+def poison_frog(ctx, x, y, s, col='#2E8BFF', spots='#0A0A12', blink=0.0):
+    """a small poison-dart frog sitting at (x, y) (feet), side-front view; s=1 -> ~120 px long"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    setc(ctx, '#000000', 0.3); ellipse(ctx, 0, 4, 64, 10); ctx.fill()
+    setc(ctx, _darken(col, 0.75))
+    ellipse(ctx, -36, -10, 26, 14); ctx.fill(); ellipse(ctx, 34, -8, 22, 12); ctx.fill()        # back legs folded
+    g = cairo.RadialGradient(-10, -50, 5, 0, -30, 70)
+    c = _col(col); g.add_color_stop_rgba(0, min(1, c[0] * 1.5), min(1, c[1] * 1.5), min(1, c[2] * 1.5), 1); g.add_color_stop_rgba(1, c[0] * 0.7, c[1] * 0.7, c[2] * 0.7, 1)
+    ellipse(ctx, 0, -32, 56, 32); ctx.set_source(g); ctx.fill()
+    setc(ctx, spots)
+    for (sx, sy, r) in ((-20, -44, 8), (6, -50, 6), (22, -34, 7), (-30, -26, 5), (0, -28, 5), (34, -46, 4)):
+        circle(ctx, sx, sy, r); ctx.fill()
+    for ex in (30, 48):                                          # eyes on the head (head to the right)
+        setc(ctx, '#0A0A0A'); circle(ctx, ex, -56, 10); ctx.fill()
+        setc(ctx, '#FFFFFF', 0.7 * (1 - blink)); circle(ctx, ex + 3, -60, 3); ctx.fill()
+    setc(ctx, _darken(col, 0.8)); ctx.set_line_width(8); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.move_to(30, -16); ctx.line_to(40, 0); ctx.stroke(); ctx.move_to(-6, -14); ctx.line_to(-2, 0); ctx.stroke()
+    ctx.restore()
+
+def morpho(ctx, x, y, s, t, col='#2FA8FF'):
+    """a bright blue butterfly flapping at (x, y)"""
+    f = 0.25 + 0.75 * abs(math.sin(t * 9))
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    for sd in (-1, 1):
+        ctx.save(); ctx.scale(sd * f, 1)
+        g = cairo.RadialGradient(20, -10, 4, 30, -10, 70)
+        g.add_color_stop_rgba(0, 0.6, 0.95, 1, 1); g.add_color_stop_rgba(0.7, *hexc(col)); g.add_color_stop_rgba(1, 0.05, 0.1, 0.2, 1)
+        ctx.move_to(0, 0); ctx.curve_to(30, -70, 80, -60, 70, -10); ctx.curve_to(66, 10, 30, 10, 0, 0); ctx.set_source(g); ctx.fill()
+        ctx.move_to(0, 4); ctx.curve_to(20, 20, 50, 40, 40, 56); ctx.curve_to(20, 60, 6, 30, 0, 4); ctx.set_source(g); ctx.fill()
+        ctx.restore()
+    setc(ctx, '#121212'); ellipse(ctx, 0, 10, 5, 26); ctx.fill()
+    ctx.restore()
+
+def toucan(ctx, x, y, s, facing=1, t=0.0):
+    """a generic toucan-like bird perched with its feet at (x, y)"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s * facing, s)
+    bob = 3 * math.sin(t * 2)
+    setc(ctx, '#0E0E10'); ellipse(ctx, 0, -70 + bob, 36, 60); ctx.fill()                       # body
+    poly(ctx, [(-18, -20 + bob), (-40, 40), (-10, 40), (10, -20 + bob)]); ctx.fill()            # tail
+    setc(ctx, '#F4E9C8'); ellipse(ctx, 14, -110 + bob, 24, 22); ctx.fill()                      # throat
+    setc(ctx, '#0E0E10'); circle(ctx, 4, -132 + bob, 24); ctx.fill()                            # head
+    g = cairo.LinearGradient(20, 0, 120, 0)
+    g.add_color_stop_rgba(0, *hexc('#FFB020')); g.add_color_stop_rgba(0.75, *hexc('#FF7A1A')); g.add_color_stop_rgba(1, *hexc('#1A1A1A'))
+    ctx.move_to(18, -146 + bob); ctx.curve_to(70, -150 + bob, 110, -134 + bob, 118, -118 + bob); ctx.curve_to(90, -116 + bob, 50, -118 + bob, 18, -122 + bob)
+    ctx.close_path(); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#7FE0FF'); circle(ctx, 8, -136 + bob, 8); ctx.fill(); setc(ctx, '#000000'); circle(ctx, 9, -136 + bob, 4); ctx.fill()
+    setc(ctx, '#3A3A3A'); ctx.set_line_width(5); ctx.move_to(-6, -12); ctx.line_to(-6, 0); ctx.stroke(); ctx.move_to(8, -12); ctx.line_to(8, 0); ctx.stroke()
+    ctx.restore()
+
+def tree_snake(ctx, x, y, s, t=0.0, col='#3FA046'):
+    """a green tree snake draped over a branch at (x, y): loops hang, head lifts and tongue flicks"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    c = _col(col)
+    def tube(pts, w):
+        for lw, cc in ((w + 6, _darken(col, 0.55)), (w, col), (w * 0.35, (min(1, c[0] * 1.4), min(1, c[1] * 1.4), min(1, c[2] * 1.3), 1))):
+            setc(ctx, cc); ctx.set_line_width(lw); ctx.set_line_cap(cairo.LINE_CAP_ROUND); ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+            ctx.move_to(*pts[0])
+            for p in pts[1:]:
+                ctx.line_to(*p)
+            ctx.stroke()
+    pts = []
+    for j in range(60):
+        u = j / 59
+        px = -220 + u * 380
+        py = 60 * math.sin(u * math.pi * 3) * (1 - u * 0.4) + 20
+        pts.append((px, py))
+    tube(pts, 26)
+    hx, hy = pts[-1][0] + 40, pts[-1][1] - 40 - 10 * math.sin(t * 1.5)
+    tube([pts[-1], (pts[-1][0] + 20, pts[-1][1] - 20), (hx, hy)], 26)
+    setc(ctx, col); ellipse(ctx, hx + 18, hy - 4, 30, 18); ctx.fill()
+    setc(ctx, '#F5D020'); circle(ctx, hx + 26, hy - 10, 6); ctx.fill(); setc(ctx, '#000000'); ellipse(ctx, hx + 26, hy - 10, 1.8, 5); ctx.fill()
+    if (t * 1.3) % 1 < 0.35:
+        setc(ctx, '#C0303A'); ctx.set_line_width(3); ctx.move_to(hx + 46, hy); ctx.line_to(hx + 66, hy + 2); ctx.line_to(hx + 74, hy - 4); ctx.move_to(hx + 66, hy + 2); ctx.line_to(hx + 74, hy + 8); ctx.stroke()
+    ctx.restore()
+
+def monkey(ctx, x, y, s, t=0.0, col='#2A1E16'):
+    """a monkey silhouette hanging by its tail from a branch point at (x, y)"""
+    sw = 0.15 * math.sin(t * 1.4)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(sw); ctx.scale(s, s)
+    setc(ctx, col); ctx.set_line_width(10); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.move_to(0, 0); ctx.curve_to(-30, 20, 20, 50, 0, 90); ctx.stroke()                    # tail
+    ellipse(ctx, 0, 140, 34, 52); ctx.fill()                                                  # body (upside down)
+    circle(ctx, 0, 210, 30); ctx.fill()                                                       # head
+    for sd in (-1, 1):
+        ctx.set_line_width(12)
+        ctx.move_to(sd * 20, 110); ctx.curve_to(sd * 50, 90, sd * 60, 70, sd * 50, 50); ctx.stroke()       # legs up
+        ctx.move_to(sd * 22, 170); ctx.curve_to(sd * 50, 200, sd * 50, 240, sd * 40, 262); ctx.stroke()   # arms down
+    setc(ctx, '#C8A882'); ellipse(ctx, 0, 216, 18, 14); ctx.fill()
+    setc(ctx, '#140E0A'); circle(ctx, -8, 212, 3.5); ctx.fill(); circle(ctx, 8, 212, 3.5); ctx.fill()
+    ctx.restore()
+
+def eyes_pair(ctx, x, y, r, col='#FFC84A', a=1.0, blink=0.0, slit=False):
+    """two glowing eyes in the dark"""
+    if a <= 0.01:
+        return
+    for dx in (-r * 1.6, r * 1.6):
+        glow(ctx, x + dx, y, r * 4, col, 0.35 * a)
+        setc(ctx, col, a); ellipse(ctx, x + dx, y, r, r * (1 - 0.95 * blink)); ctx.fill()
+        if slit:
+            setc(ctx, '#000000', a); ellipse(ctx, x + dx, y, r * 0.18, r * 0.8 * (1 - blink)); ctx.fill()
+
+def electric_eel(ctx, x, y, k, t=0.0, facing=1, spark=0.0, col='#3A3A30', length=250):
+    """an electric eel (Electrophorus) ~2.5 m long, swimming with a travelling wave along its long anal fin.
+    (x, y) = head, k px per cm. spark 0..1 adds blue discharge arcs around the body."""
+    L = length * k
+    n = 50
+    pts = []
+    for j in range(n):
+        u = j / (n - 1)
+        px = x - facing * u * L
+        py = y + math.sin(u * 6.0 - t * 6.0) * L * 0.035 * (0.3 + u)
+        pts.append((px, py))
+    def wid(u):
+        return L * 0.055 * (1 - u ** 1.6) + L * 0.006
+    # fin ribbon underneath (the whole belly), rippling
+    ctx.save()
+    setc(ctx, _darken(col, 1.3), 0.8)
+    ctx.move_to(*pts[3])
+    for j in range(3, n):
+        u = j / (n - 1)
+        ctx.line_to(pts[j][0], pts[j][1] + wid(u) + L * 0.018 * (1 + math.sin(u * 30 - t * 14)))
+    for j in range(n - 1, 2, -1):
+        ctx.line_to(pts[j][0], pts[j][1])
+    ctx.close_path(); ctx.fill()
+    # body outline
+    top = [(px, py - wid(j / (n - 1))) for j, (px, py) in enumerate(pts)]
+    bot = [(px, py + wid(j / (n - 1))) for j, (px, py) in enumerate(pts)]
+    ctx.move_to(*top[0])
+    for p in top[1:]:
+        ctx.line_to(*p)
+    for p in reversed(bot):
+        ctx.line_to(*p)
+    ctx.close_path()
+    g = cairo.LinearGradient(0, y - L * 0.06, 0, y + L * 0.06)
+    c = _col(col)
+    g.add_color_stop_rgba(0, c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, 1); g.add_color_stop_rgba(0.6, *c); g.add_color_stop_rgba(1, min(1, c[0] * 1.6 + 0.15), min(1, c[1] * 1.4 + 0.1), c[2], 1)
+    ctx.set_source(g); ctx.fill()
+    # head: flat, wide mouth, tiny eye
+    hx, hy = pts[0]
+    setc(ctx, _darken(col, 0.8)); ellipse(ctx, hx - facing * L * 0.02, hy, L * 0.05, L * 0.05); ctx.fill()
+    setc(ctx, '#151510'); ctx.set_line_width(max(1.5, L * 0.004))
+    ctx.move_to(hx + facing * L * 0.025, hy + L * 0.012); ctx.line_to(hx - facing * L * 0.02, hy + L * 0.018); ctx.stroke()
+    setc(ctx, '#0A0A08'); circle(ctx, hx - facing * L * 0.005, hy - L * 0.018, max(1.5, L * 0.006)); ctx.fill()
+    # spots along the side
+    for j in range(6, n - 4, 4):
+        setc(ctx, '#6A5A3A', 0.35); circle(ctx, pts[j][0], pts[j][1] + wid(j / (n - 1)) * 0.3, wid(j / (n - 1)) * 0.25); ctx.fill()
+    if spark > 0:
+        rng = np.random.default_rng(int(t * 30))
+        glow(ctx, pts[n // 3][0], pts[n // 3][1], L * 0.7, '#7FD8FF', 0.45 * spark)
+        for a in range(10):
+            j0 = int(rng.integers(0, n - 1))
+            px, py = pts[j0]
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            for lw, cc, al in ((10, '#4FB8FF', 0.35), (3, '#E8FBFF', 1.0)):
+                setc(ctx, cc, al * spark); ctx.set_line_width(lw)
+                ctx.move_to(px, py)
+                cx, cy = px, py
+                ang = rng.uniform(0, 2 * math.pi)
+                for seg in range(6):
+                    ang += rng.uniform(-0.9, 0.9)
+                    stp = L * rng.uniform(0.03, 0.07)
+                    cx += math.cos(ang) * stp; cy += math.sin(ang) * stp
+                    ctx.line_to(cx, cy)
+                ctx.stroke()
+    ctx.restore()
