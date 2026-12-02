@@ -556,3 +556,225 @@ def metro_phone(ctx, t, time_str='3:17', date_str='Wednesday, December 2', shake
     setc(ctx, '#FFFFFF', 0.9 * wake); ctx.set_line_width(3); rrect(ctx, px + pw - 160, py + 52, 64, 30, 8); ctx.stroke()
     setc(ctx, '#FFFFFF', 0.9 * wake); rrect(ctx, px + pw - 155, py + 57, 22, 20, 4); ctx.fill()
     rrect(ctx, px + pw - 93, py + 61, 6, 12, 2); ctx.fill()
+
+# ---------------------------------------------------------------- Part 3: the first stop
+TILE = '#E4E6DC'
+TILE_D = '#C9CCC0'
+STRIPE = '#1E5A4C'
+PL_FLOOR = '#6B6E6E'
+SAFETY = '#E8C132'
+LOOKS['kid_sil'] = dict(skin='#0E1013', hair='#0E1013', hairstyle='short', jacket='#0E1013', jacket_dark='#0E1013',
+                        pants='#0E1013', shoes='#0E1013', pack=None, hood=False, silhouette=True)
+_SCRAMBLE = 'ABCDEFGHIJKLMNOPRSTUVWYZ'
+
+def scramble_text(t, n=7, rate=9.0, seed=0):
+    """letters that never hold still: each slot re-rolls on its own clock (every viewer reads their own name)"""
+    out = []
+    for i in range(n):
+        k = int(t * rate * (0.7 + 0.13 * ((i * 7 + seed) % 5)) + i * 3.3)
+        out.append(_SCRAMBLE[(k * 7919 + i * 104729 + seed * 31) % len(_SCRAMBLE)])
+    return ''.join(out)
+
+def station_sign(ctx, t, x, y, w, h, rate=9.0, a=1.0, glow_a=0.15, n=7):
+    """enamel station name panel: black with a white border, letters scrambling"""
+    setc(ctx, '#0D0F10', a); rrect(ctx, x, y, w, h, h * 0.12); ctx.fill()
+    setc(ctx, '#F2F2EC', a); ctx.set_line_width(max(2, h * 0.04)); rrect(ctx, x + h * 0.07, y + h * 0.07, w - h * 0.14, h - h * 0.14, h * 0.09); ctx.stroke()
+    txt = scramble_text(t, n, rate)
+    ctx.save()
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    fs = h * 0.5
+    ctx.set_font_size(fs)
+    # fixed-pitch slots so the word doesn't jitter in width
+    pitch = (w - h * 0.5) / n
+    for i, ch in enumerate(txt):
+        ext = ctx.text_extents(ch)
+        cx = x + h * 0.25 + pitch * (i + 0.5)
+        jit = 3 * math.sin(t * 40 + i * 2.1) * (h / 180)
+        setc(ctx, '#F4F4EE', a); ctx.move_to(cx - ext.x_advance / 2, y + h * 0.5 + fs * 0.36 + jit); ctx.show_text(ch)
+    ctx.restore()
+    if glow_a > 0:
+        glow(ctx, x + w / 2, y + h / 2, w * 0.7, '#FFFFFF', glow_a * a)
+
+def kid_shoe(ctx, x, y, s, wet=1.0, t=0.0):
+    """a child's red sneaker in profile, toe pointing right; (x, y) = middle of the sole on the floor. s=1 -> 230 px long"""
+    if wet > 0:                                                     # the puddle it stands in
+        setc(ctx, '#2A2F33', 0.55 * wet); ellipse(ctx, x + 10 * s, y + 6 * s, 175 * s, 26 * s); ctx.fill()
+        setc(ctx, '#9FB7C4', 0.25 * wet); ellipse(ctx, x + 40 * s, y + 2 * s, 70 * s, 6 * s); ctx.fill()
+        setc(ctx, '#C23B32', 0.18 * wet); ellipse(ctx, x, y + 12 * s, 90 * s, 9 * s); ctx.fill()   # its red, mirrored
+    L = 115 * s
+    # sole
+    setc(ctx, '#ECEAE2'); rrect(ctx, x - L, y - 22 * s, 2 * L, 24 * s, 11 * s); ctx.fill()
+    setc(ctx, '#BDBBB2'); ctx.rectangle(x - L + 6 * s, y - 6 * s, 2 * L - 12 * s, 5 * s); ctx.fill()
+    # upper
+    setc(ctx, '#C9302B')
+    ctx.move_to(x - L + 4 * s, y - 20 * s)
+    ctx.curve_to(x - L - 4 * s, y - 70 * s, x - L + 10 * s, y - 112 * s, x - L + 40 * s, y - 112 * s)   # heel counter
+    ctx.line_to(x - 25 * s, y - 108 * s)                                                               # collar
+    ctx.curve_to(x + 5 * s, y - 96 * s, x + 35 * s, y - 72 * s, x + 70 * s, y - 62 * s)                # tongue/laces line
+    ctx.curve_to(x + 105 * s, y - 52 * s, x + L + 6 * s, y - 40 * s, x + L - 2 * s, y - 20 * s)         # toe
+    ctx.close_path(); ctx.fill()
+    setc(ctx, '#9E2420'); ellipse(ctx, x - L + 40 * s, y - 104 * s, 34 * s, 9 * s); ctx.fill()        # opening (empty)
+    setc(ctx, '#2A1012'); ellipse(ctx, x - L + 42 * s, y - 104 * s, 26 * s, 6 * s); ctx.fill()
+    setc(ctx, '#ECEAE2'); ctx.move_to(x + 62 * s, y - 22 * s)                                          # toe cap
+    ctx.curve_to(x + 90 * s, y - 40 * s, x + L - 4 * s, y - 36 * s, x + L - 2 * s, y - 20 * s); ctx.close_path(); ctx.fill()
+    setc(ctx, '#F4F2EA'); ctx.set_line_width(5 * s); ctx.set_line_cap(cairo.LINE_CAP_ROUND)            # laces
+    for k in range(4):
+        u = k / 3
+        lx, ly = lerp(x - 18 * s, x + 52 * s, u), lerp(y - 100 * s, y - 66 * s, u)
+        ctx.move_to(lx - 10 * s, ly - 6 * s); ctx.line_to(lx + 12 * s, ly + 8 * s); ctx.stroke()
+    setc(ctx, '#F4F2EA', 0.9); ctx.set_line_width(6 * s)                                                # side swoosh-free stripe
+    ctx.move_to(x - 60 * s, y - 40 * s); ctx.curve_to(x - 20 * s, y - 46 * s, x + 20 * s, y - 58 * s, x + 50 * s, y - 70 * s); ctx.stroke()
+    if wet > 0:                                                     # wet shine + a drip falling off the toe
+        setc(ctx, '#FFFFFF', 0.35 * wet); ellipse(ctx, x - 45 * s, y - 80 * s, 22 * s, 6 * s); ctx.fill()
+        ellipse(ctx, x + 85 * s, y - 44 * s, 14 * s, 4 * s); ctx.fill()
+        ph = (t * 0.9) % 1.0
+        setc(ctx, '#BFD6E2', 0.7 * wet * (1 - ph)); circle(ctx, x + L - 6 * s, y - 18 * s + ph * 26 * s, 4.5 * s); ctx.fill()
+
+def kid_figure(ctx, x, fy, s, eyes=0.0, sway_t=0.0):
+    """a small dark child-shape at the edge of the light, one red sneaker on (its right foot), the other foot bare"""
+    p = default_pose(); p.update(arm_f=0.05, elbow_f=0.05, arm_b=0.05, elbow_b=0.05, look=(0, 0), tilt=0.06 * math.sin(sway_t * 0.7))
+    draw_character(ctx, x, fy, s, 'kid_sil', p, facing=0)
+    tw = 128 * s
+    fx = x - tw * 0.22                                              # its right foot = our left
+    setc(ctx, '#C9302B'); ellipse(ctx, fx, fy + 6 * s, 26 * s, 14 * s); ctx.fill()
+    setc(ctx, '#ECEAE2'); ctx.rectangle(fx - 26 * s, fy + 12 * s, 52 * s, 6 * s); ctx.fill()
+    if eyes > 0:
+        hx, hy = x, fy - 190 * s - 200 * s - 62 * s
+        for ex in (hx - 22 * s, hx + 22 * s):
+            glow(ctx, ex, hy, 50 * s, '#EEF6FF', 0.35 * eyes)
+            setc(ctx, '#EEF6FF', eyes); ellipse(ctx, ex, hy, 8 * s, 10 * s * eyes); ctx.fill()
+
+def platform_wall(ctx, t, x_off=0.0, sign_rate=9.0, sign=True, shoe=None, dark=0.0, lights_out=0.0, kid=None,
+                  flicker=0.0, shoe_t=None):
+    """elevation of the station seen straight out of the side door: tiled wall, green stripes, the name sign,
+    grey platform with the yellow edge strip, black track pit at the bottom.
+    x_off scrolls the station sideways (arriving). shoe = (x, s) on the floor; lights_out 0..1 kills the lamps
+    from the right end leftward (the dark end); kid = (x, s, eyes) stands where the light gives out."""
+    lv = light_level(t, flicker)
+    setc(ctx, '#0B0D0F'); ctx.rectangle(-W, -H, W * 3, H * 3); ctx.fill()
+    # ceiling
+    vgrad(ctx, -400, -300, W + 800, 620, '#1A1E20', '#2B3032')
+    # tiles
+    ty0, ty1 = 300, 1250
+    vgrad(ctx, -400, ty0, W + 800, ty1 - ty0, TILE, '#CFD2C6')
+    tw_, th_ = 64, 32
+    ctx.set_line_width(2)
+    setc(ctx, TILE_D)
+    for r in range(int((ty1 - ty0) / th_) + 1):
+        yy = ty0 + r * th_
+        ctx.move_to(-400, yy); ctx.line_to(W + 400, yy)
+        sh = (x_off % tw_) + (tw_ / 2 if r % 2 else 0)
+        xx = -400 - sh
+        while xx < W + 400:
+            ctx.move_to(xx, yy); ctx.line_to(xx, yy + th_); xx += tw_
+    ctx.stroke()
+    g = cairo.LinearGradient(0, ty0, 0, ty1)                        # grime toward the floor
+    g.add_color_stop_rgba(0, 0, 0, 0, 0.0); g.add_color_stop_rgba(0.7, 0.1, 0.09, 0.05, 0.12); g.add_color_stop_rgba(1, 0.12, 0.1, 0.05, 0.35)
+    ctx.rectangle(-400, ty0, W + 800, ty1 - ty0); ctx.set_source(g); ctx.fill()
+    for yy, hh in ((470, 34), (1120, 46)):
+        setc(ctx, STRIPE); ctx.rectangle(-400, yy, W + 800, hh); ctx.fill()
+        setc(ctx, '#2C7563'); ctx.rectangle(-400, yy, W + 800, 5); ctx.fill()
+    # name signs repeat every 1400 px along the wall
+    if sign:
+        per = 1400
+        base = 540 - (x_off % per)
+        for k in (-1, 0, 1, 2):
+            sx = base + k * per
+            if -900 < sx < W + 900:
+                station_sign(ctx, t, sx - 380, 620, 760, 190, rate=sign_rate, glow_a=0.08)
+    # a bench against the wall + a bin
+    bx = 920 - (x_off % 1400)
+    for k in (-1, 0, 1):
+        xx = bx + k * 1400
+        setc(ctx, '#5A3B26'); rrect(ctx, xx - 170, 1180, 340, 26, 8); ctx.fill()
+        setc(ctx, '#3D2819'); ctx.rectangle(xx - 150, 1206, 14, 70); ctx.fill(); ctx.rectangle(xx + 136, 1206, 14, 70); ctx.fill()
+        setc(ctx, '#2C3236'); rrect(ctx, xx - 520, 1150, 90, 130, 10); ctx.fill()
+    # floor
+    vgrad(ctx, -400, 1250, W + 800, 430, '#5E6262', '#787C7B')
+    setc(ctx, '#4E5252', 0.6); ctx.rectangle(-400, 1250, W + 800, 10); ctx.fill()
+    setc(ctx, SAFETY); ctx.rectangle(-400, 1600, W + 800, 58); ctx.fill()
+    setc(ctx, '#B89820'); 
+    for xx in range(-400 - int(x_off % 22), W + 400, 22):          # tactile bumps
+        circle(ctx, xx, 1615, 4); circle(ctx, xx + 11, 1640, 4)
+    ctx.fill()
+    setc(ctx, '#D7D7D0'); ctx.rectangle(-400, 1658, W + 800, 22); ctx.fill()
+    setc(ctx, '#050607'); ctx.rectangle(-400, 1680, W + 800, H); ctx.fill()
+    # lamps hanging from the ceiling (each one can be out)
+    for k in range(-1, 5):
+        lx = 160 + k * 380 - (x_off % 380)
+        off = lights_out > 0 and lx > lerp(W + 300, 120, lights_out)
+        on = (not off) and lv > 0.5
+        setc(ctx, '#F4FFF0' if on else '#3A3E3C'); rrect(ctx, lx - 120, 250, 240, 22, 8); ctx.fill()
+        if on:
+            glow(ctx, lx, 280, 520, '#F2FFEE', 0.14)
+    if shoe:
+        sx, ss = shoe
+        kid_shoe(ctx, sx - x_off, 1480, ss, t=t if shoe_t is None else shoe_t)
+    # cold light falloff + dark end
+    g = cairo.LinearGradient(0, 0, 0, H)
+    g.add_color_stop_rgba(0, 0.0, 0.03, 0.05, 0.25); g.add_color_stop_rgba(0.6, 0.0, 0.03, 0.05, 0.12); g.add_color_stop_rgba(1, 0, 0, 0, 0.4)
+    ctx.rectangle(-W, -H, W * 3, H * 3); ctx.set_source(g); ctx.fill()
+    if lights_out > 0:
+        xd = lerp(W + 500, 160, lights_out)
+        g = cairo.LinearGradient(xd - 420, 0, xd + 120, 0)
+        g.add_color_stop_rgba(0, 0, 0, 0, 0.0); g.add_color_stop_rgba(1, 0.0, 0.0, 0.01, 0.97)
+        ctx.rectangle(xd - 420, -H, W * 3, H * 3); ctx.set_source(g); ctx.fill()
+    if kid:
+        kx, ks, ke = kid
+        kid_figure(ctx, kx, 1500, ks, eyes=ke, sway_t=t)
+    if lv < 0.5:
+        shade(ctx, 0.6)
+    shade(ctx, dark)
+
+DOOR_X0, DOOR_X1, DOOR_Y0, DOOR_Y1 = 230, 850, 300, 1740
+
+def side_doors(ctx, t, k=0.0, behind=None, flicker=0.0, warn=0.0):
+    """inside the car, facing the side doors. k 0..1 slides the two leaves into the wall; behind(ctx, t) draws what is
+    outside (it shows through the leaf windows when closed, through the opening when open). warn 0..1 = door lamp blinks."""
+    lv = light_level(t, flicker)
+    if behind:
+        ctx.save(); ctx.rectangle(DOOR_X0, DOOR_Y0, DOOR_X1 - DOOR_X0, DOOR_Y1 - DOOR_Y0); ctx.clip()
+        behind(ctx, t); ctx.restore()
+    else:
+        setc(ctx, GLASS); ctx.rectangle(DOOR_X0, DOOR_Y0, DOOR_X1 - DOOR_X0, DOOR_Y1 - DOOR_Y0); ctx.fill()
+    # car wall with the door hole
+    ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    ctx.rectangle(-400, -400, W + 800, H + 800); ctx.rectangle(DOOR_X0, DOOR_Y0, DOOR_X1 - DOOR_X0, DOOR_Y1 - DOOR_Y0)
+    setc(ctx, PANEL); ctx.fill()
+    ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+    vgrad(ctx, -400, -400, W + 800, 560, '#C9CFC6', '#B9C0B8')
+    setc(ctx, '#FFFFF2' if lv > 0.5 else '#6A6E68'); rrect(ctx, -400, 40, W + 800, 30, 10); ctx.fill()
+    for x in (-40, 1120):
+        draw_pole(ctx, x, -400, H + 400, 34)
+    setc(ctx, '#7D868B'); ctx.set_line_width(26); ctx.rectangle(DOOR_X0 - 13, DOOR_Y0 - 13, DOOR_X1 - DOOR_X0 + 26, DOOR_Y1 - DOOR_Y0 + 13); ctx.stroke()
+    # leaves
+    half = (DOOR_X1 - DOOR_X0) / 2
+    off = ease(k) * (half - 20)
+    ctx.save(); ctx.rectangle(DOOR_X0, DOOR_Y0, DOOR_X1 - DOOR_X0, DOOR_Y1 - DOOR_Y0); ctx.clip()
+    for side in (-1, 1):
+        x0 = (DOOR_X0 - off) if side < 0 else (DOOR_X0 + half + off)
+        wx0, wx1 = x0 + 50, x0 + half - 50
+        ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        ctx.rectangle(x0, DOOR_Y0, half, DOOR_Y1 - DOOR_Y0); rrect(ctx, wx0, DOOR_Y0 + 120, wx1 - wx0, 640, 26)
+        setc(ctx, '#9AA2A6'); ctx.fill()
+        ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+        setc(ctx, GLASS, 0.45); rrect(ctx, wx0, DOOR_Y0 + 120, wx1 - wx0, 640, 26); ctx.fill()
+        setc(ctx, '#6E777C'); ctx.set_line_width(8); rrect(ctx, wx0, DOOR_Y0 + 120, wx1 - wx0, 640, 26); ctx.stroke()
+        ex = x0 + half - 10 if side < 0 else x0 + 10                  # black rubber edge
+        setc(ctx, '#1C1F22'); ctx.rectangle(ex - 10, DOOR_Y0, 20, DOOR_Y1 - DOOR_Y0); ctx.fill()
+        setc(ctx, '#C23B32'); rrect(ctx, x0 + half * 0.25, DOOR_Y0 + 840, half * 0.5, 36, 10); ctx.fill()   # "keep clear" strip
+    ctx.restore()
+    # threshold + car floor
+    setc(ctx, '#2E3236'); ctx.rectangle(-400, DOOR_Y1, W + 800, H); ctx.fill()
+    setc(ctx, '#9AA0A3'); ctx.rectangle(DOOR_X0 - 20, DOOR_Y1, DOOR_X1 - DOOR_X0 + 40, 26); ctx.fill()
+    setc(ctx, SAFETY); ctx.rectangle(DOOR_X0 - 20, DOOR_Y1 + 26, DOOR_X1 - DOOR_X0 + 40, 14); ctx.fill()
+    # door lamp above
+    lit = warn > 0 and (t * 3.0) % 1 < 0.5
+    setc(ctx, '#3A1210'); rrect(ctx, 490, 200, 100, 46, 12); ctx.fill()
+    if lit:
+        setc(ctx, '#FF4A3A'); rrect(ctx, 498, 206, 84, 34, 9); ctx.fill(); glow(ctx, 540, 223, 260, '#FF4A3A', 0.35 * warn)
+    g = cairo.LinearGradient(0, 0, 0, H)
+    g.add_color_stop_rgba(0, 0.02, 0.06, 0.08, 0.12); g.add_color_stop_rgba(1, 0.0, 0.02, 0.04, 0.5)
+    ctx.rectangle(-W, -H, W * 3, H * 3); ctx.set_source(g); ctx.fill()
+    if lv < 0.5:
+        shade(ctx, 0.6)
