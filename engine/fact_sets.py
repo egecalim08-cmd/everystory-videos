@@ -1483,3 +1483,564 @@ def breath(ctx, x, y, s, t, a=1.0, dirx=1.0, period=2.2):
         g = cairo.RadialGradient(px, py, 0, px, py, rr)
         g.add_color_stop_rgba(0, 1, 1, 1, 0.45 * a * (1 - v)); g.add_color_stop_rgba(1, 1, 1, 1, 0)
         ctx.arc(px, py, rr, 0, 2 * math.pi); ctx.set_source(g); ctx.fill()
+
+# ================================================================ Ancient Egypt (Old Kingdom, Giza, ~2560 BCE)
+# Light: a high, harsh sun on the LEFT (lit faces left, shadows fall right). Sizes in centimetres where compared:
+# a worker / you 1.70-1.75 m, a hauled limestone block ~1.2 m, a hippo ~1.5 m at the shoulder, ~4 m long,
+# the Great Pyramid 230 m base x 146.6 m high (51.8 degree faces).
+EG_SKY = ('#3D7CC4', '#F4DDB0')          # day: top, horizon
+EG_DUSK = ('#3A2A58', '#FF9A52')
+EG_SAND = ('#EBCB8F', '#C99657')         # far, near
+EG_LIME = ('#EAD2A0', '#B48E5C')         # limestone lit / shaded
+EG_RNG = np.random.default_rng(2560)
+EG_DUNES = [[(float(EG_RNG.uniform(0, 6.28)), float(EG_RNG.uniform(500, 1100)), float(EG_RNG.uniform(20, 60))) for _ in range(3)]
+            for _ in range(4)]
+EG_RIPPLES = [(float(EG_RNG.uniform(-2000, 2000)), float(EG_RNG.uniform(0, 1)), float(EG_RNG.uniform(0.5, 1.4))) for _ in range(120)]
+
+WORKER = dict(skin='#8A5634', hair='#14100C', hairstyle='short', jacket='#8A5634', jacket_dark='#784A2C', sleeve='#8A5634',
+              pants='#8A5634', shoes='#6E4328', pack=None, hood=False)
+WORKER2 = dict(WORKER, skin='#7A4A2C', jacket='#7A4A2C', jacket_dark='#683F25', sleeve='#7A4A2C', pants='#7A4A2C', shoes='#5E3A22')
+WORKER3 = dict(WORKER, skin='#9A6440', jacket='#9A6440', jacket_dark='#865636', sleeve='#9A6440', pants='#9A6440', shoes='#7A4C2E')
+KILT = '#F1E9D6'
+
+def _ega(c_day, c_dusk, dusk):
+    return _mixc(c_day, c_dusk, dusk)
+
+def worker(ctx, x, fy, s, look=None, p=None, facing=1, kilt=KILT):
+    """a pyramid worker: bare-chested, linen kilt to the knee, barefoot (engine character + kilt over the hips)"""
+    look = look or WORKER
+    p = dict(p or default_pose())
+    pts = draw_character(ctx, x, fy, s, look, p, facing)
+    hip_y = fy - 190 * s + p.get('bob', 0) * s
+    lean = p.get('lean', 0) * (facing if facing else 0)
+    ctx.save(); ctx.translate(x, hip_y); ctx.rotate(lean)
+    tw = 128 * s
+    lf, lb = p.get('leg_f', 0), p.get('leg_b', 0)
+    spread = (abs(lf) + abs(lb)) * 0.5 if facing else 0
+    w0, w1 = tw * 0.52, tw * (0.6 + 0.5 * spread)
+    off = (math.sin(lf) + math.sin(lb)) * 0.5 * 40 * s * (facing if facing else 0)
+    ctx.move_to(-w0, -26 * s); ctx.line_to(w0, -26 * s)
+    ctx.line_to(w1 + off, 92 * s); ctx.curve_to(w1 * 0.3 + off, 100 * s, -w1 * 0.3 + off, 100 * s, -w1 + off, 92 * s); ctx.close_path()
+    setc(ctx, kilt); ctx.fill_preserve()
+    setc(ctx, '#000000', 0.12); ctx.set_line_width(2 * s); ctx.stroke()
+    setc(ctx, '#C9BC9C'); ctx.rectangle(-w0, -26 * s, 2 * w0, 12 * s); ctx.fill()          # belt fold
+    for j in range(3):                                                                      # pleats
+        px = lerp(-w0, w0, (j + 1) / 4)
+        setc(ctx, '#000000', 0.08); ctx.set_line_width(3 * s); ctx.move_to(px, -14 * s); ctx.line_to(px * 1.15 + off, 90 * s); ctx.stroke()
+    ctx.restore()
+    return pts
+
+def tiny_person(ctx, x, y, h, phase=0.0, skin='#5A3A24', kilt='#EDE3CC', lean=0.0, facing=1, walk=True, arms=0.0):
+    """a far-away worker silhouette, feet at (x, y), height h px"""
+    ctx.save(); ctx.translate(x, y); ctx.rotate(lean * facing)
+    sw = math.sin(phase) * 0.45 if walk else 0.0
+    lw = max(1.0, h * 0.09)
+    setc(ctx, skin); ctx.set_line_width(lw); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    hip = -h * 0.48
+    for sg in (1, -1):
+        ctx.move_to(0, hip); ctx.line_to(math.sin(sw * sg) * h * 0.48 * facing, hip + math.cos(sw * sg) * h * 0.48); ctx.stroke()
+    ctx.move_to(0, hip); ctx.line_to(0, -h * 0.8); ctx.stroke()
+    a = arms if arms else -sw
+    ctx.move_to(0, -h * 0.76); ctx.line_to(math.sin(a + 0.3 * facing) * h * 0.32 * facing, -h * 0.76 + math.cos(a) * h * 0.32); ctx.stroke()
+    circle(ctx, facing * h * 0.02, -h * 0.89, h * 0.09); ctx.fill()
+    setc(ctx, kilt); poly(ctx, [(-h * 0.07, hip - h * 0.06), (h * 0.07, hip - h * 0.06), (h * 0.11, hip + h * 0.16), (-h * 0.11, hip + h * 0.16)]); ctx.fill()
+    ctx.restore()
+
+def pyramid(ctx, cx, by, w, built=1.0, dusk=0.0, ramp=True, t=0.0, crowd=True, courses=True, ridge=0.1, a=1.0):
+    """a pyramid seen from a corner (51.8 degree faces): lit left face, shaded right face.
+    built < 1 cuts it off at that fraction of the height (a flat working platform), with a mud-brick ramp."""
+    if a <= 0.01:
+        return
+    h = w / 2 * 1.272
+    hb = h * built
+    top = by - hb
+    rx = cx + w * ridge
+    apx, apy = rx, by - h
+    ctx.save(); ctx.push_group()
+    ctx.save(); ctx.rectangle(cx - w, top, 2 * w, hb + 2); ctx.clip()
+    lit = _ega(EG_LIME[0], '#E8A070', dusk); sh = _ega(EG_LIME[1], '#5A3A48', dusk)
+    poly(ctx, [(cx - w / 2, by), (rx, by), (apx, apy)]); setc(ctx, lit); ctx.fill()
+    poly(ctx, [(rx, by), (cx + w / 2, by), (apx, apy)]); setc(ctx, sh); ctx.fill()
+    if courses and w > 200:
+        n = int(clamp(w / 14, 20, 90))
+        for j in range(1, n):
+            y = by - h * j / n
+            if y < top:
+                break
+            f = (by - y) / h
+            xl = lerp(cx - w / 2, apx, f); xr = lerp(cx + w / 2, apx, f)
+            setc(ctx, '#000000', 0.07); ctx.set_line_width(max(1, w / 600))
+            ctx.move_to(xl, y); ctx.line_to(xr, y); ctx.stroke()
+            if w > 700 and j % 2 == 0:                                       # vertical joints, staggered
+                for q in range(1, 40):
+                    xx = xl + (xr - xl) * (q + 0.5 * (j % 4 == 0)) / 40
+                    ctx.move_to(xx, y); ctx.line_to(xx, y - h / n); ctx.stroke()
+    ctx.restore()
+    if built < 0.999:                                                          # working platform
+        f = built
+        xl = lerp(cx - w / 2, apx, f); xr = lerp(cx + w / 2, apx, f)
+        setc(ctx, _ega('#F4E0B4', '#F0B080', dusk)); ctx.rectangle(xl, top - max(2, w / 300), xr - xl, max(2, w / 300) * 2); ctx.fill()
+        if ramp:                                                               # straight mud-brick ramp up the lit face
+            x0 = cx - w * 0.95
+            rw = w * 0.07
+            rcol = _ega('#B88A58', '#7A4A40', dusk)
+            poly(ctx, [(x0, by), (x0 + rw * 1.6, by), (xl + rw * 1.3, top), (xl, top)]); setc(ctx, rcol); ctx.fill()
+            setc(ctx, '#000000', 0.15); ctx.set_line_width(max(1, w / 500))
+            for j in range(1, 12):
+                u = j / 12
+                ctx.move_to(lerp(x0, xl, u), lerp(by, top, u)); ctx.line_to(lerp(x0 + rw * 1.6, xl + rw * 1.3, u), lerp(by, top, u)); ctx.stroke()
+            if crowd:                                                          # tiny haulers creeping up the ramp
+                n = 9
+                for j in range(n):
+                    u = ((j / n) + t * 0.02) % 1.0
+                    px = lerp(x0 + rw * 0.8, xl + rw * 0.65, u); py = lerp(by, top, u)
+                    hh = max(3, w * 0.012)
+                    for q in range(4):
+                        tiny_person(ctx, px + (q - 2) * hh * 0.7, py - q * hh * 0.42, hh, phase=t * 6 + q, lean=0.3,
+                                    skin=_ega('#4A2E1C', '#2A1A20', dusk))
+                    setc(ctx, lit); ctx.rectangle(px - hh * 3, py - hh * 0.9 + hh * 1.2, hh * 1.2, hh * 0.9); ctx.fill()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
+
+def heat_shimmer(ctx, t, y0, y1, amp=4.0, freq=0.045, speed=7.0):
+    """wobble rows of the already-drawn frame between y0 and y1 (hot air)"""
+    surf = ctx.get_target(); surf.flush()
+    a = np.ndarray((H, W, 4), dtype=np.uint8, buffer=surf.get_data())
+    y0, y1 = int(clamp(y0, 0, H - 1)), int(clamp(y1, 0, H))
+    for y in range(y0, y1, 2):
+        f = math.sin(math.pi * (y - y0) / max(1, y1 - y0))
+        d = int(round(amp * f * math.sin(y * freq + t * speed)))
+        if d:
+            a[y:y + 2] = np.roll(a[y:y + 2], d, axis=1)
+    surf.mark_dirty()
+
+def palm(ctx, x, y, h, t=0.0, dusk=0.0, seed=0, lean=0.0):
+    """a date palm, base at (x, y), h px tall"""
+    rng = np.random.default_rng(seed)
+    tx, ty = x + lean * h, y - h
+    trunk = _ega('#6B4A2C', '#2A1A1E', dusk); leaf = _ega('#3F6A2A', '#1E2418', dusk)
+    ctx.save(); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    setc(ctx, trunk); ctx.set_line_width(h * 0.05)
+    ctx.move_to(x, y); ctx.curve_to(x + lean * h * 0.2, y - h * 0.4, tx - lean * h * 0.1, ty + h * 0.3, tx, ty); ctx.stroke()
+    for j in range(9):
+        a = -math.pi / 2 + (j - 4) * 0.42 + 0.04 * math.sin(t * 1.3 + j + seed)
+        L = h * rng.uniform(0.32, 0.45)
+        ex, ey = tx + math.cos(a) * L, ty + math.sin(a) * L * 0.55 + L * 0.35 * abs(math.cos(a))
+        setc(ctx, leaf); ctx.set_line_width(h * 0.012)
+        ctx.move_to(tx, ty); ctx.curve_to(tx + math.cos(a) * L * 0.5, ty - L * 0.25, ex, ey - L * 0.2, ex, ey); ctx.stroke()
+        for q in range(1, 9):
+            u = q / 9
+            px = lerp(tx, ex, u); py = lerp(ty - L * 0.15 * math.sin(u * math.pi), ey, u)
+            ctx.set_line_width(h * 0.008)
+            ctx.move_to(px, py); ctx.line_to(px + math.cos(a + 1.2) * L * 0.12 * (1 - u * 0.5), py + L * 0.12); ctx.stroke()
+            ctx.move_to(px, py); ctx.line_to(px + math.cos(a - 1.2) * L * 0.12 * (1 - u * 0.5), py + L * 0.12); ctx.stroke()
+    setc(ctx, _ega('#7A4A22', '#3A2018', dusk)); circle(ctx, tx, ty + h * 0.03, h * 0.03); ctx.fill()
+    ctx.restore()
+
+def papyrus(ctx, x, y, h, t=0.0, dusk=0.0, seed=0, n=7, a=1.0):
+    """a clump of papyrus: tall stems with umbrella heads"""
+    rng = np.random.default_rng(seed)
+    stem = _ega('#4E7A34', '#1E2A18', dusk); head = _ega('#7FA848', '#2A3A1E', dusk)
+    ctx.save(); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for j in range(n):
+        hh = h * rng.uniform(0.7, 1.0)
+        bx = x + rng.uniform(-0.12, 0.12) * h
+        tip_x = bx + rng.uniform(-0.15, 0.15) * h + 0.02 * h * math.sin(t * 1.5 + j + seed)
+        tip_y = y - hh
+        setc(ctx, stem, a); ctx.set_line_width(max(1.5, h * 0.012))
+        ctx.move_to(bx, y); ctx.curve_to(bx, y - hh * 0.5, tip_x, tip_y + hh * 0.3, tip_x, tip_y); ctx.stroke()
+        setc(ctx, head, a); ctx.set_line_width(max(1, h * 0.005))
+        for q in range(14):
+            an = -math.pi + q / 13 * math.pi
+            L = h * 0.11
+            ctx.move_to(tip_x, tip_y); ctx.line_to(tip_x + math.cos(an) * L, tip_y + math.sin(an) * L * 0.7 + L * 0.25); ctx.stroke()
+    ctx.restore()
+
+def eg_desert(ctx, t, pan=0.0, horizon=1000, dusk=0.0, pyr=0.62, pyr_x=720, pyr_w=520, sun=1.0, ramp=True, far_pyr=True,
+              dunes=True, ripples=True):
+    """the Giza plateau: hot hazy sky, harsh sun on the left, a pyramid under construction on the horizon,
+    parallax dunes sliding with `pan` (px at the nearest layer)"""
+    g = cairo.LinearGradient(0, -400, 0, horizon)
+    g.add_color_stop_rgba(0, *_ega(EG_SKY[0], EG_DUSK[0], dusk)); g.add_color_stop_rgba(1, *_ega(EG_SKY[1], EG_DUSK[1], dusk))
+    ctx.rectangle(-3000, -3000, 7000, horizon + 3000); ctx.set_source(g); ctx.fill()
+    if sun > 0:
+        sx = 200 - pan * 0.02
+        sy = lerp(250, horizon - 90, dusk)
+        glow(ctx, sx, sy, 520, _ega('#FFF4D6', '#FFB066', dusk), 0.45 * sun)
+        glow(ctx, sx, sy, 140, '#FFFFFF' if dusk < 0.5 else '#FFD9A0', 0.85 * sun)
+    # far plateau / desert edge
+    setc(ctx, _ega('#E2C694', '#C07858', dusk), 0.9)
+    ctx.move_to(-400, horizon)
+    for k in range(32):
+        x = -400 + k * 60
+        ctx.line_to(x, horizon - 14 - 10 * math.sin(k * 0.5 + pan * 0.0006) - 5 * math.sin(k * 1.9))
+    ctx.line_to(1600, horizon); ctx.close_path(); ctx.fill()
+    if far_pyr:
+        pyramid(ctx, pyr_x - pan * 0.05 + 260, horizon + 4, pyr_w * 0.45, built=1.0, dusk=dusk, ramp=False, crowd=False, a=0.55)
+    if pyr is not None and pyr > 0:
+        pyramid(ctx, pyr_x - pan * 0.08, horizon + 6, pyr_w, built=pyr, dusk=dusk, ramp=ramp, t=t, crowd=True)
+    # horizon haze
+    g = cairo.LinearGradient(0, horizon - 160, 0, horizon + 120)
+    hz = _ega('#F8E6C0', '#FFB880', dusk)
+    g.add_color_stop_rgba(0, hz[0], hz[1], hz[2], 0); g.add_color_stop_rgba(0.6, hz[0], hz[1], hz[2], 0.55); g.add_color_stop_rgba(1, hz[0], hz[1], hz[2], 0)
+    ctx.rectangle(-3000, horizon - 160, 7000, 280); ctx.set_source(g); ctx.fill()
+    # ground
+    g = cairo.LinearGradient(0, horizon, 0, H + 200)
+    g.add_color_stop_rgba(0, *_ega(EG_SAND[0], '#D08A5A', dusk)); g.add_color_stop_rgba(1, *_ega(EG_SAND[1], '#6A3E36', dusk))
+    ctx.rectangle(-3000, horizon, 7000, H + 3000); ctx.set_source(g); ctx.fill()
+    if dunes:
+        for j, layer in enumerate(EG_DUNES):
+            y0 = horizon + 40 + j * j * 70 + j * 60
+            par = 0.15 + j * 0.3
+            col = _ega(_mixc(EG_SAND[0], EG_SAND[1], 0.2 + j * 0.22), _mixc('#D89060', '#6A3E36', 0.2 + j * 0.25), dusk)
+            shc = _ega('#A87842', '#4A2A2E', dusk)
+            pts = []
+            for x in range(-200, 1320, 24):
+                y = y0
+                for (ph, wl, amp) in layer:
+                    y -= amp * (0.5 + 0.5 * math.sin((x + pan * par) / wl * 2 * math.pi + ph))
+                pts.append((x, y))
+            ctx.move_to(-200, H + 300)
+            for p in pts:
+                ctx.line_to(*p)
+            ctx.line_to(1320, H + 300); ctx.close_path(); ctx.set_source_rgba(*col); ctx.fill()
+            # shade on the right-hand (lee) side of each crest: sun is on the left
+            for q in range(1, len(pts) - 1):
+                x, y = pts[q]
+                if pts[q + 1][1] > y and pts[q - 1][1] >= y - 1 and pts[q + 1][1] - y > 0.8:
+                    setc(ctx, shc, 0.05 + 0.02 * j); ctx.rectangle(x, y, 24, 40 + j * 30); ctx.fill()
+    if ripples:                                                          # wind ripples on the near sand
+        shc = _ega('#B48450', '#4A2A2E', dusk)
+        for (wx, v, w) in EG_RIPPLES:
+            z = 1 + v * 14
+            y = horizon + 760 / z + 60
+            if y > H + 50 or y < horizon + 80:
+                continue
+            s = 1.0 / z
+            x = W / 2 + ((wx - pan) * s) % (4000 * s) - 2000 * s
+            setc(ctx, shc, 0.35); ctx.set_line_width(max(1, 5 * s))
+            ctx.move_to(x - 160 * w * s, y); ctx.curve_to(x - 50 * w * s, y - 14 * s, x + 50 * w * s, y + 10 * s, x + 160 * w * s, y - 4 * s); ctx.stroke()
+
+def sledge_block(ctx, x, y, k, a=1.0, wet=0.0, dusk=0.0, bw=140, bh=110):
+    """a limestone block (bw x bh cm) on a wooden sledge, runners on the ground at y, front (rope end) at +x"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k)
+    if wet > 0:                                                           # damp sand ahead of the sledge
+        setc(ctx, '#8E6A3E', 0.4 * wet); ellipse(ctx, bw * 0.75, 2, 60, 6); ctx.fill()
+    setc(ctx, '#000000', 0.25); ellipse(ctx, 12, 2, bw * 0.7, 7); ctx.fill()
+    wood, wood_d = _ega('#7A5430', '#3A2420', dusk), _ega('#4E3420', '#24161A', dusk)
+    # runners with an upturned front
+    setc(ctx, wood_d); ctx.move_to(-bw * 0.62, 0); ctx.line_to(bw * 0.52, 0); ctx.curve_to(bw * 0.66, 0, bw * 0.72, -10, bw * 0.74, -24)
+    ctx.line_to(bw * 0.66, -24); ctx.curve_to(bw * 0.62, -16, bw * 0.56, -12, bw * 0.5, -12); ctx.line_to(-bw * 0.62, -12); ctx.close_path(); ctx.fill()
+    setc(ctx, wood); ctx.rectangle(-bw * 0.6, -22, bw * 1.16, 10); ctx.fill()
+    for q in range(5):
+        setc(ctx, wood_d); ctx.rectangle(-bw * 0.55 + q * bw * 0.25, -22, 6, 10); ctx.fill()
+    # the block
+    g = cairo.LinearGradient(-bw / 2, 0, bw / 2, 0)
+    g.add_color_stop_rgba(0, *_ega(EG_LIME[0], '#E8A070', dusk)); g.add_color_stop_rgba(1, *_ega('#C9A270', '#7A4A48', dusk))
+    rrect(ctx, -bw / 2, -22 - bh, bw, bh, 4); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#FFF6E0', 0.35); ctx.rectangle(-bw / 2, -22 - bh, bw, 6); ctx.fill()                 # top catches the sun
+    rng = np.random.default_rng(int(bw))
+    setc(ctx, '#000000', 0.08); ctx.set_line_width(1.5)
+    for _ in range(26):                                                                            # chisel marks
+        px, py = rng.uniform(-bw / 2 + 6, bw / 2 - 6), rng.uniform(-18 - bh, -28)
+        ctx.move_to(px, py); ctx.line_to(px + rng.uniform(4, 10), py + rng.uniform(-3, 3)); ctx.stroke()
+    # lashing ropes
+    setc(ctx, _ega('#C9A86A', '#6A4A3A', dusk)); ctx.set_line_width(3)
+    for xx in (-bw * 0.3, bw * 0.3):
+        ctx.move_to(xx, -22); ctx.line_to(xx, -22 - bh); ctx.stroke()
+    ctx.restore()
+    return (x + bw * 0.7 * k, y - 20 * k)                                                           # rope anchor
+
+def bedja(ctx, x, y, k, glow_a=0.0, a=1.0, lid=False):
+    """a bedja bread pot: a thick, heavy, bell-shaped clay mould, base (narrow, rounded) at (x, y), ~45 cm tall"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k)
+    ctx.push_group()
+    clay, clay_d = '#B5643A', '#7A3E22'
+    ctx.move_to(-10, 0); ctx.curve_to(-22, -4, -26, -18, -28, -30); ctx.line_to(-21, -44); ctx.line_to(21, -44)
+    ctx.line_to(28, -30); ctx.curve_to(26, -18, 22, -4, 10, 0); ctx.close_path()
+    g = cairo.LinearGradient(-28, 0, 28, 0)
+    g.add_color_stop_rgba(0, *hexc('#D38A58')); g.add_color_stop_rgba(0.45, *hexc(clay)); g.add_color_stop_rgba(1, *hexc(clay_d))
+    ctx.set_source(g); ctx.fill()
+    setc(ctx, '#5A2A16'); ellipse(ctx, 0, -44, 21, 4); ctx.fill()                                   # mouth
+    setc(ctx, '#E8B070', 0.8); ellipse(ctx, 0, -44.5, 17, 2.6); ctx.fill()                           # dough / bread top
+    setc(ctx, '#000000', 0.12); ctx.set_line_width(1)
+    for j in range(4):
+        ctx.move_to(-26 + j * 0.8, -12 - j * 7); ctx.line_to(26 - j * 0.8, -12 - j * 7); ctx.stroke()
+    if glow_a > 0:
+        ctx.set_operator(cairo.OPERATOR_ATOP)
+        g2 = cairo.LinearGradient(0, 0, 0, -44)
+        g2.add_color_stop_rgba(0, 1.0, 0.45, 0.1, 0.65 * glow_a); g2.add_color_stop_rgba(1, 1.0, 0.45, 0.1, 0)
+        ctx.rectangle(-30, -46, 60, 48); ctx.set_source(g2); ctx.fill()
+        ctx.set_operator(cairo.OPERATOR_OVER)
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a)
+    ctx.restore()
+
+def beer_jar(ctx, x, y, k, a=1.0):
+    """a tall clay beer jar with a mud stopper, base at (x, y), ~55 cm"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.push_group()
+    ctx.move_to(-5, 0); ctx.curve_to(-20, -8, -22, -34, -16, -46); ctx.line_to(-8, -52); ctx.line_to(8, -52); ctx.line_to(16, -46)
+    ctx.curve_to(22, -34, 20, -8, 5, 0); ctx.close_path()
+    g = cairo.LinearGradient(-22, 0, 22, 0)
+    g.add_color_stop_rgba(0, *hexc('#D8A070')); g.add_color_stop_rgba(1, *hexc('#8A5232'))
+    ctx.set_source(g); ctx.fill()
+    setc(ctx, '#5E5048'); ellipse(ctx, 0, -54, 10, 5); ctx.fill(); ctx.rectangle(-9, -58, 18, 5); ctx.fill()
+    setc(ctx, '#3A2A20', 0.5); ctx.set_line_width(1.2); ctx.move_to(-17, -30); ctx.line_to(17, -30); ctx.stroke()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
+
+def loaf(ctx, x, y, k, kind=0, a=1.0):
+    """bread: kind 0 = a tall conical loaf (baked in a bedja), 1 = a round flat loaf; base at (x, y)"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.push_group()
+    g = cairo.LinearGradient(-15, -30, 15, 0)
+    g.add_color_stop_rgba(0, *hexc('#F0BE78')); g.add_color_stop_rgba(1, *hexc('#A8682E'))
+    if kind == 0:
+        ctx.move_to(-17, 0); ctx.curve_to(-16, -14, -9, -26, 0, -28); ctx.curve_to(9, -26, 16, -14, 17, 0); ctx.close_path()
+    else:
+        ellipse(ctx, 0, -6, 18, 7)
+    ctx.set_source(g); ctx.fill()
+    setc(ctx, '#FFF0D0', 0.3); ellipse(ctx, -5, -16 if kind == 0 else -9, 4, 6 if kind == 0 else 2); ctx.fill()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
+
+def coin(ctx, x, y, r, ang=0.0, a=1.0):
+    """a generic gold coin (an invented design: a plain star), squashed by `ang` as it spins"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(max(0.08, abs(math.cos(ang))), 1); ctx.push_group()
+    setc(ctx, '#B8860B'); circle(ctx, 0, 0, r); ctx.fill()
+    setc(ctx, '#F4C430'); circle(ctx, 0, 0, r * 0.88); ctx.fill()
+    setc(ctx, '#C9961A')
+    poly(ctx, [(math.cos(-math.pi / 2 + j * math.pi / 5) * r * (0.55 if j % 2 == 0 else 0.24),
+                math.sin(-math.pi / 2 + j * math.pi / 5) * r * (0.55 if j % 2 == 0 else 0.24)) for j in range(10)]); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.45); ellipse(ctx, -r * 0.35, -r * 0.4, r * 0.18, r * 0.3); ctx.fill()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
+
+def nile(ctx, t, top=900, bottom=None, dusk=0.0, pan=0.0, glint=1.0):
+    """river water from y=top down to bottom, with sun glints (sun on the left) and slow drifting ripples"""
+    bottom = bottom if bottom is not None else H + 200
+    g = cairo.LinearGradient(0, top, 0, bottom)
+    g.add_color_stop_rgba(0, *_ega('#7FA8B8', '#C88070', dusk)); g.add_color_stop_rgba(0.25, *_ega('#3E7488', '#6A4058', dusk))
+    g.add_color_stop_rgba(1, *_ega('#1E4658', '#2A1E30', dusk))
+    ctx.rectangle(-3000, top, 7000, bottom - top); ctx.set_source(g); ctx.fill()
+    for j in range(70):
+        z = 1 + (j * 0.37) % 1 * 12
+        y = top + (bottom - top) * (1 - 1 / (1 + (j % 23) * 0.18)) + 6
+        if y > bottom:
+            continue
+        x = ((j * 211 + t * 30 - pan * (0.3 + (j % 5) * 0.12)) % 1500) - 200
+        ln = 30 + (y - top) * 0.25
+        setc(ctx, '#FFFFFF', 0.12); ctx.set_line_width(max(1, (y - top) * 0.006 + 1))
+        ctx.move_to(x, y); ctx.line_to(x + ln, y); ctx.stroke()
+    if glint > 0:                                                         # sun path on the water
+        for j in range(40):
+            u = (j * 0.618) % 1
+            y = top + 10 + (bottom - top) * 0.6 * u ** 1.5
+            x = 220 - pan * 0.02 + 60 * math.sin(j * 2.3 + t * 2) * (0.3 + u)
+            br = 0.5 + 0.5 * math.sin(t * 6 + j * 1.7)
+            setc(ctx, '#FFF6D8', 0.5 * br * glint * (1 - dusk * 0.4)); ellipse(ctx, x, y, 10 + 30 * u, 2 + 2 * u); ctx.fill()
+
+def water_over(ctx, wl, t, a=0.78, dusk=0.0, x0=-500, x1=1600):
+    """murky water drawn over whatever is below the waterline wl, plus a bright surface line"""
+    g = cairo.LinearGradient(0, wl, 0, wl + 600)
+    c1, c2 = _ega('#3E7488', '#6A4058', dusk), _ega('#163848', '#1A1426', dusk)
+    g.add_color_stop_rgba(0, c1[0], c1[1], c1[2], a); g.add_color_stop_rgba(1, c2[0], c2[1], c2[2], min(1, a + 0.15))
+    ctx.move_to(x0, wl)
+    for x in range(int(x0), int(x1) + 20, 20):
+        ctx.line_to(x, wl + 3 * math.sin(x * 0.03 + t * 3))
+    ctx.line_to(x1, wl + 3000); ctx.line_to(x0, wl + 3000); ctx.close_path(); ctx.set_source(g); ctx.fill()
+
+def ripple_rings(ctx, x, y, t, t0=0.0, n=3, r0=30, sp=160, a=0.7, sy=0.22, period=0.6):
+    """expanding flattened rings on a water surface"""
+    for j in range(n):
+        dt = t - t0 - j * period
+        if dt <= 0:
+            continue
+        r = r0 + dt * sp
+        al = a * max(0, 1 - dt / 2.0)
+        if al <= 0:
+            continue
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, sy)
+        setc(ctx, '#FFFFFF', al); ctx.set_line_width(4 / sy * 0.5); circle(ctx, 0, 0, r); ctx.stroke(); ctx.restore()
+
+def splash(ctx, x, y, t, t0, size=1.0, n=26, seed=1):
+    """a burst of droplets thrown up from the surface at time t0"""
+    dt = t - t0
+    if dt < 0 or dt > 1.4:
+        return
+    rng = np.random.default_rng(seed)
+    for _ in range(n):
+        vx = rng.normal(0, 260) * size; vy = -rng.uniform(500, 1100) * size
+        px = x + vx * dt; py = y + vy * dt + 1400 * size * dt * dt
+        if py > y + 10:
+            continue
+        setc(ctx, '#EAF6FF', 0.85 * (1 - dt / 1.4)); circle(ctx, px, py, rng.uniform(4, 12) * size); ctx.fill()
+    g = cairo.RadialGradient(x, y, 0, x, y, 260 * size)
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.55 * max(0, 1 - dt / 0.6)); g.add_color_stop_rgba(1, 1, 1, 1, 0)
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.45); ctx.translate(-x, -y)
+    ctx.arc(x, y, 260 * size, 0, 2 * math.pi); ctx.set_source(g); ctx.fill(); ctx.restore()
+
+HIPPO, HIPPO_D, HIPPO_P = '#7A6468', '#46363C', '#C48C84'
+
+def hippo(ctx, x, y, k, facing=1, jaw=0.0, t=0.0, wet=1.0, blink=0.0, dusk=0.0):
+    """a hippopotamus, side view, feet at (x, y), k px/cm: ~1.5 m at the shoulder, ~4.1 m long.
+    jaw 0..1 opens the mouth (the threat 'yawn'); the canines show when it opens."""
+    ctx.save(); ctx.translate(x, y); ctx.scale(k * facing * 0.85, k * 0.85)
+    top, bot = _ega(HIPPO, '#5A3A44', dusk), _ega(HIPPO_D, '#24161E', dusk)
+    def grad():
+        g = cairo.LinearGradient(0, -185, 0, -20)
+        g.add_color_stop_rgba(0, *top); g.add_color_stop_rgba(1, *bot); return g
+    # far legs
+    setc(ctx, _darken(bot, 0.8))
+    for lx in (-150, 95):
+        rrect(ctx, lx - 22, -70, 44, 70, 16); ctx.fill()
+    # body barrel
+    ctx.move_to(-205, -95)
+    ctx.curve_to(-208, -150, -150, -178, -60, -178)
+    ctx.curve_to(40, -178, 120, -170, 160, -150)
+    ctx.line_to(170, -80)
+    ctx.curve_to(120, -45, 0, -38, -120, -45)
+    ctx.curve_to(-180, -50, -204, -68, -205, -95); ctx.close_path()
+    ctx.set_source(grad()); ctx.fill()
+    setc(ctx, _ega(HIPPO_P, '#7A4A50', dusk), 0.35); ellipse(ctx, 40, -52, 120, 14); ctx.fill()    # pinkish belly
+    # near legs
+    for lx in (-110, 135):
+        rrect(ctx, lx - 25, -75, 50, 75, 18); ctx.set_source(grad()); ctx.fill()
+        setc(ctx, '#000000', 0.25); ellipse(ctx, lx, -2, 26, 5); ctx.fill()
+    # tail
+    setc(ctx, bot); ctx.set_line_width(7); ctx.move_to(-203, -110); ctx.curve_to(-218, -100, -220, -88, -214, -78); ctx.stroke()
+    # head: lower jaw hinged at (175, -98), opens downward
+    ja = 0.95 * ease(jaw)
+    ctx.save(); ctx.translate(175, -98); ctx.rotate(ja)
+    if ja > 0.05:
+        setc(ctx, '#C0606A'); poly(ctx, [(0, 0), (100, -6), (98, 10), (10, 18)]); ctx.fill()            # mouth inside
+        setc(ctx, '#F6F0E2')
+        for tx_ in (78, 92):
+            poly(ctx, [(tx_ - 6, -2), (tx_ + 6, -2), (tx_ + 1, -34)]); ctx.fill()                     # lower canines
+    ctx.move_to(0, -6); ctx.line_to(104, -8); ctx.curve_to(110, 6, 104, 24, 92, 28); ctx.line_to(14, 30); ctx.curve_to(4, 24, 0, 10, 0, -6)
+    ctx.set_source(grad()); ctx.fill()
+    ctx.restore()
+    # skull + upper muzzle
+    ctx.move_to(140, -150); ctx.curve_to(150, -176, 180, -186, 200, -176)
+    ctx.curve_to(225, -168, 270, -166, 284, -150)
+    ctx.curve_to(294, -136, 292, -108, 280, -100)
+    ctx.line_to(178, -96); ctx.curve_to(160, -100, 140, -120, 140, -150); ctx.close_path()
+    ctx.set_source(grad()); ctx.fill()
+    if ja > 0.05:
+        setc(ctx, '#F6F0E2'); poly(ctx, [(258, -101), (270, -101), (264, -80)]); ctx.fill()             # upper tooth
+    setc(ctx, _ega(HIPPO_P, '#7A4A50', dusk), 0.45); ellipse(ctx, 262, -116, 26, 12); ctx.fill()
+    # ears, eye bump, nostrils
+    setc(ctx, top)
+    for ex in (176, 190):
+        ellipse(ctx, ex, -186, 7, 10); ctx.fill()
+    setc(ctx, _ega('#B07070', '#5A3A40', dusk)); ellipse(ctx, 184, -184, 3, 5); ctx.fill()
+    setc(ctx, top); ellipse(ctx, 206, -176, 14, 10); ctx.fill()
+    setc(ctx, '#1A0E0E'); ellipse(ctx, 209, -177, 5, 5 * (1 - blink) + 0.4); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.7); circle(ctx, 211, -179, 1.5); ctx.fill()
+    setc(ctx, '#2A1A1E')
+    for nx in (272, 282):
+        ellipse(ctx, nx, -160, 4, 2.5); ctx.fill()
+    # wet sheen along the back (light from the left -> highlight toward the left of the curve)
+    if wet > 0:
+        setc(ctx, '#FFFFFF', 0.22 * wet); ctx.set_line_width(6)
+        ctx.move_to(-170, -150); ctx.curve_to(-120, -172, -40, -176, 40, -172); ctx.stroke()
+        ctx.move_to(195, -180); ctx.curve_to(220, -172, 250, -168, 270, -160); ctx.stroke()
+    ctx.restore()
+
+def reed_boat(ctx, x, y, k, a=1.0):
+    """a small papyrus-reed skiff, waterline centre at (x, y), ~3.6 m long; returns the deck y offset (px)"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.push_group()
+    reed, reed_d = '#C9A35A', '#8A6A32'
+    ctx.move_to(-180, -62); ctx.curve_to(-150, -20, -90, 10, 0, 10); ctx.curve_to(90, 10, 150, -20, 186, -70)
+    ctx.curve_to(150, -36, 90, -24, 0, -24); ctx.curve_to(-90, -24, -150, -30, -180, -62); ctx.close_path()
+    g = cairo.LinearGradient(0, -30, 0, 10)
+    g.add_color_stop_rgba(0, *hexc(reed)); g.add_color_stop_rgba(1, *hexc(reed_d))
+    ctx.set_source(g); ctx.fill()
+    setc(ctx, '#6A4A22'); ctx.set_line_width(3)
+    for j in range(-6, 7):
+        px = j * 26
+        yy = 10 - 34 * (1 - (px / 186) ** 2) ** 0.5 if abs(px) < 186 else -40
+        ctx.move_to(px, -22 + abs(px) * 0.05); ctx.line_to(px + 2, 6 - abs(px) * 0.12); ctx.stroke()
+    setc(ctx, '#FFF0C0', 0.35); ctx.set_line_width(2); ctx.move_to(-170, -58); ctx.curve_to(-120, -26, 120, -26, 176, -64); ctx.stroke()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
+    return -24 * k
+
+def scroll(ctx, cx, cy, w, h, k=1.0, a=1.0):
+    """a papyrus sheet unrolled to fraction k, centred at (cx, cy), with rolled ends"""
+    if a <= 0.01:
+        return
+    ww = w * max(0.04, ease(k))
+    ctx.save(); ctx.push_group()
+    setc(ctx, '#000000', 0.35); rrect(ctx, cx - ww / 2 + 12, cy - h / 2 + 16, ww, h, 8); ctx.fill()
+    g = cairo.LinearGradient(cx - ww / 2, 0, cx + ww / 2, 0)
+    g.add_color_stop_rgba(0, *hexc('#D8BE82')); g.add_color_stop_rgba(0.5, *hexc('#EAD7A4')); g.add_color_stop_rgba(1, *hexc('#CDB074'))
+    ctx.rectangle(cx - ww / 2, cy - h / 2, ww, h); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#A08450', 0.18); ctx.set_line_width(2)
+    for j in range(0, int(h), 9):                                              # papyrus fibres
+        ctx.move_to(cx - ww / 2, cy - h / 2 + j); ctx.line_to(cx + ww / 2, cy - h / 2 + j + 2); ctx.stroke()
+    for j in range(0, int(ww), 13):
+        ctx.move_to(cx - ww / 2 + j, cy - h / 2); ctx.line_to(cx - ww / 2 + j + 1, cy + h / 2); ctx.stroke()
+    for sx in (cx - ww / 2, cx + ww / 2):                                      # rolled ends
+        g2 = cairo.LinearGradient(sx - 22, 0, sx + 22, 0)
+        g2.add_color_stop_rgba(0, *hexc('#9C7E48')); g2.add_color_stop_rgba(0.5, *hexc('#E6CF98')); g2.add_color_stop_rgba(1, *hexc('#8E7040'))
+        rrect(ctx, sx - 22, cy - h / 2 - 14, 44, h + 28, 20); ctx.set_source(g2); ctx.fill()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
+
+def glyph(ctx, kind, x, y, s, col='#1A1410', a=1.0):
+    """simple hieroglyph-like signs drawn as shapes (no font glyphs): 0 bird, 1 water, 2 eye, 3 reed, 4 loaf,
+    5 hand, 6 hippo, 7 seated man, 8 jar"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); setc(ctx, col, a); ctx.set_line_width(3); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    if kind == 0:
+        ellipse(ctx, 0, 0, 12, 7); ctx.fill(); circle(ctx, 11, -8, 5); ctx.fill(); poly(ctx, [(15, -9), (22, -7), (15, -6)]); ctx.fill()
+        poly(ctx, [(-10, -2), (-20, 4), (-8, 4)]); ctx.fill(); ctx.move_to(-2, 6); ctx.line_to(-3, 16); ctx.move_to(4, 6); ctx.line_to(4, 16); ctx.stroke()
+    elif kind == 1:
+        ctx.move_to(-18, 0)
+        for j in range(7):
+            ctx.line_to(-18 + j * 6, -4 if j % 2 else 4)
+        ctx.stroke()
+    elif kind == 2:
+        ellipse(ctx, 0, 0, 14, 6); ctx.stroke(); circle(ctx, 0, 0, 4); ctx.fill()
+        ctx.move_to(-4, 6); ctx.line_to(-8, 14); ctx.stroke()
+    elif kind == 3:
+        ctx.move_to(0, 14); ctx.line_to(0, -12); ctx.stroke(); ellipse(ctx, 3, -10, 5, 8); ctx.fill()
+    elif kind == 4:
+        ctx.arc(0, 4, 12, math.pi, 2 * math.pi); ctx.close_path(); ctx.fill()
+    elif kind == 5:
+        rrect(ctx, -16, -4, 26, 8, 4); ctx.fill(); ctx.move_to(10, -2); ctx.line_to(16, -8); ctx.stroke()
+    elif kind == 6:
+        ellipse(ctx, 0, 0, 18, 9); ctx.fill(); ellipse(ctx, 18, -3, 9, 6); ctx.fill()
+        for lx in (-10, -3, 7, 12):
+            ctx.rectangle(lx - 2, 6, 4, 9); ctx.fill()
+    elif kind == 7:
+        circle(ctx, 0, -14, 5); ctx.fill(); ctx.move_to(0, -9); ctx.line_to(0, 4); ctx.line_to(12, 4); ctx.line_to(12, 14); ctx.stroke()
+        ctx.move_to(0, -4); ctx.line_to(10, -6); ctx.stroke()
+    else:
+        ctx.move_to(-7, 12); ctx.curve_to(-12, 0, -8, -10, -4, -12); ctx.line_to(4, -12); ctx.curve_to(8, -10, 12, 0, 7, 12); ctx.close_path(); ctx.fill()
+    ctx.restore()
+
+def field(ctx, t, horizon=1000, flood=0.0, pan=0.0, dusk=0.0):
+    """green Nile-valley fields in rows, a canal; flood 0..1 spreads brown floodwater over them"""
+    g = cairo.LinearGradient(0, horizon, 0, H + 200)
+    g.add_color_stop_rgba(0, *_ega('#7FA04A', '#4A4A30', dusk)); g.add_color_stop_rgba(1, *_ega('#3E6A26', '#22281A', dusk))
+    ctx.rectangle(-3000, horizon, 7000, H + 3000); ctx.set_source(g); ctx.fill()
+    for j in range(36):                                                     # crop rows converging to the horizon
+        z = 1 + j * 0.45
+        y = horizon + 700 / z
+        if y > H + 60:
+            continue
+        setc(ctx, '#2E5A1E' if j % 2 else '#9CBA58', 0.35); ctx.set_line_width(max(1, 10 / z))
+        ctx.move_to(-200, y); ctx.line_to(1300, y); ctx.stroke()
+    for q in range(9):                                                      # field dykes
+        x0 = W / 2 + (q - 4) * 70 - pan * 0.1
+        setc(ctx, '#6A5A34', 0.5); ctx.set_line_width(4)
+        ctx.move_to(x0, horizon); ctx.line_to(W / 2 + (q - 4) * 700 - pan, H + 100); ctx.stroke()
+    if flood > 0:
+        fy = lerp(H + 100, horizon - 4, ease(flood))
+        g = cairo.LinearGradient(0, horizon, 0, H)
+        g.add_color_stop_rgba(0, 0.62, 0.52, 0.36, 0.95); g.add_color_stop_rgba(1, 0.42, 0.34, 0.22, 0.95)
+        ctx.move_to(-200, H + 200); ctx.line_to(-200, fy)
+        for x in range(-200, 1320, 30):
+            ctx.line_to(x, fy + 6 * math.sin(x * 0.02 + t * 2))
+        ctx.line_to(1320, H + 200); ctx.close_path(); ctx.set_source(g); ctx.fill()
+        for j in range(30):                                                 # sky reflected in the sheet of water
+            u = (j * 0.618) % 1
+            y = lerp(fy, H, u)
+            if y < fy + 8:
+                continue
+            setc(ctx, '#E8E0C8', 0.18); ctx.set_line_width(2)
+            x = ((j * 173 + t * 40) % 1400) - 150
+            ctx.move_to(x, y); ctx.line_to(x + 60 + 120 * u, y); ctx.stroke()
