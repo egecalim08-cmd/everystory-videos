@@ -331,6 +331,24 @@ def draw_head(ctx, hx, hy, s, look, pose, facing):
         ctx.curve_to(mx - R * 0.15, my + R * 0.22 * sm, mx + R * 0.15, my + R * 0.22 * sm, mx + R * 0.32, my - R * 0.05)
         ctx.stroke()
         ctx.restore()
+    elif pose.get('smile', 0) > 0.05:
+        # happy face (non-infected): a curved smile, or an open grin when mouth > 0.05
+        sm = pose['smile']
+        if m > 0.05:
+            setc(ctx, '#3A1E1A')
+            ctx.move_to(mx - R * 0.3, my - R * 0.06)
+            ctx.curve_to(mx - R * 0.22, my + R * (0.12 + 0.22 * m), mx + R * 0.22, my + R * (0.12 + 0.22 * m), mx + R * 0.3, my - R * 0.06)
+            ctx.close_path(); ctx.fill()
+            setc(ctx, '#F4F0EA'); ctx.rectangle(mx - R * 0.24, my - R * 0.06, R * 0.48, R * 0.07); ctx.fill()
+        else:
+            ctx.save()
+            ctx.set_line_width(R * 0.065)
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            setc(ctx, '#4A2A22')
+            ctx.move_to(mx - R * 0.28, my - R * 0.06)
+            ctx.curve_to(mx - R * 0.12, my + R * 0.2 * sm, mx + R * 0.12, my + R * 0.2 * sm, mx + R * 0.28, my - R * 0.06)
+            ctx.stroke()
+            ctx.restore()
     elif m > 0.05:
         setc(ctx, '#3A1E1A')
         ellipse(ctx, mx, my, R * 0.16, R * 0.05 + R * 0.14 * m)

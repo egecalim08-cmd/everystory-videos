@@ -2044,3 +2044,489 @@ def field(ctx, t, horizon=1000, flood=0.0, pan=0.0, dusk=0.0):
             setc(ctx, '#E8E0C8', 0.18); ctx.set_line_width(2)
             x = ((j * 173 + t * 40) % 1400) - 150
             ctx.move_to(x, y); ctx.line_to(x + 60 + 120 * u, y); ctx.stroke()
+
+
+# ================================================================ 2016 (warm, nostalgic): "What If You Woke Up in 2016?"
+# Not horror: bright pastel colours, a faded "VSCO" film look (warm_look: warm soft light, lifted blacks, light leaks,
+# film grain), happy people. No real logos, apps, game creatures or brands: every UI and creature here is generic/invented.
+N16_SKIN = ('#C68A5E', '#F1C9A5', '#8D5A3B', '#E8B996', '#6E4630', '#D29B6E')
+_GRAIN = []
+
+def film_grain(ctx, t, a=0.08):
+    """animated film grain (6 pre-made noise tiles at half resolution, overlay blend)"""
+    if not _GRAIN:
+        rng = np.random.default_rng(16)
+        for _ in range(6):
+            s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W // 2, H // 2)
+            arr = np.ndarray((H // 2, W // 2, 4), dtype=np.uint8, buffer=s.get_data())
+            n = rng.normal(128, 40, (H // 2, W // 2)).clip(0, 255).astype(np.uint8)
+            arr[..., 0] = n; arr[..., 1] = n; arr[..., 2] = n; arr[..., 3] = 255
+            s.mark_dirty(); _GRAIN.append(s)
+    ctx.save(); ctx.scale(2, 2); ctx.set_source_surface(_GRAIN[int(t * 12) % 6], 0, 0)
+    ctx.get_source().set_filter(cairo.FILTER_NEAREST)
+    ctx.set_operator(cairo.OPERATOR_OVERLAY); ctx.paint_with_alpha(a); ctx.restore()
+
+def warm_look(ctx, t, amt=1.0, leak=0.6, grain=0.08, leak_x=900):
+    """the nostalgic 2016 photo filter: warm soft light, faded (lifted) blacks, a drifting light leak, grain"""
+    ctx.save()
+    ctx.set_operator(cairo.OPERATOR_SOFT_LIGHT); setc(ctx, '#FF9A5A', 0.45 * amt); ctx.paint()
+    ctx.set_operator(cairo.OPERATOR_SCREEN); setc(ctx, '#3A2238', 0.22 * amt); ctx.paint()
+    if leak > 0:
+        x = leak_x + 120 * math.sin(t * 0.35); y = 260 + 80 * math.cos(t * 0.27)
+        g = cairo.RadialGradient(x, y, 0, x, y, 900)
+        g.add_color_stop_rgba(0, 1.0, 0.62, 0.35, 0.55 * leak * amt); g.add_color_stop_rgba(0.45, 1.0, 0.45, 0.55, 0.22 * leak * amt)
+        g.add_color_stop_rgba(1, 1.0, 0.4, 0.5, 0)
+        ctx.set_source(g); ctx.paint()
+    ctx.restore()
+    if grain > 0:
+        film_grain(ctx, t, grain)
+
+def n16_pose(**kw):
+    p = default_pose(); p.update(dict(smile=1.0)); p.update(kw); return p
+
+# ---------------------------------------------------------------- bedroom (morning sun from the window on the right)
+def fairy_lights(ctx, x0, y0, x1, y1, sag, t, n=16, a=1.0):
+    setc(ctx, '#3A2A22', 0.8 * a); ctx.set_line_width(3)
+    ctx.move_to(x0, y0); ctx.curve_to(x0 + (x1 - x0) * 0.3, y0 + sag, x0 + (x1 - x0) * 0.7, y1 + sag, x1, y1); ctx.stroke()
+    for j in range(n):
+        u = (j + 0.5) / n
+        # cubic bezier point
+        px = (1 - u) ** 3 * x0 + 3 * (1 - u) ** 2 * u * (x0 + (x1 - x0) * 0.3) + 3 * (1 - u) * u ** 2 * (x0 + (x1 - x0) * 0.7) + u ** 3 * x1
+        py = (1 - u) ** 3 * y0 + 3 * (1 - u) ** 2 * u * (y0 + sag) + 3 * (1 - u) * u ** 2 * (y1 + sag) + u ** 3 * y1
+        tw = 0.75 + 0.25 * math.sin(t * 2.2 + j * 1.7)
+        glow(ctx, px, py + 10, 46, '#FFD27A', 0.45 * tw * a)
+        setc(ctx, '#FFF0C0', a); ellipse(ctx, px, py + 10, 7, 10); ctx.fill()
+
+def wall_calendar(ctx, x, y, w, h, year='2016', month='JUNE', a=1.0, flip=0.0, year2=None):
+    """paper wall calendar; flip 0..1 turns the top sheet up to reveal year2"""
+    setc(ctx, '#000000', 0.18 * a); rrect(ctx, x + 8, y + 10, w, h, 10); ctx.fill()
+    def sheet(yr, mo):
+        setc(ctx, '#FBF6EC', a); rrect(ctx, x, y, w, h, 10); ctx.fill()
+        setc(ctx, '#E2574C', a); rrect(ctx, x, y, w, h * 0.32, 10); ctx.fill(); ctx.rectangle(x, y + h * 0.2, w, h * 0.12); ctx.fill()
+        label(ctx, yr, x + w / 2, y + h * 0.25, h * 0.2, '#FFFFFF', a, stroke=0)
+        label(ctx, mo, x + w / 2, y + h * 0.42, h * 0.07, '#8A4A3A', a, stroke=0)
+        for r in range(5):
+            for q in range(7):
+                setc(ctx, '#C9B9A6', 0.8 * a); rrect(ctx, x + w * 0.08 + q * w * 0.123, y + h * 0.49 + r * h * 0.095, w * 0.09, h * 0.07, 3); ctx.fill()
+    if flip <= 0 or year2 is None:
+        sheet(year, month)
+    else:
+        sheet(year2, month)
+        k = ease(flip)
+        if k < 1:
+            ctx.save(); ctx.translate(0, y); ctx.scale(1, 1 - k); ctx.translate(0, -y)
+            sheet(year, month); ctx.restore()
+    setc(ctx, '#7A7A80', a); circle(ctx, x + w / 2, y - 8, 9); ctx.fill()
+
+def bedroom(ctx, t, sun=1.0, phone_glow=0.0, buzz=0.0, cal_flip=0.0):
+    """a cosy teen bedroom in morning sun: window on the right, fairy lights, a 2016 wall calendar, bed on the left
+    (mattress top y=1250; the episode draws the sleeper and then bed_blanket), nightstand with a phone"""
+    vgrad(ctx, -500, 0, W + 1000, 1380, '#F2CDB0', '#DDA98A')
+    g = cairo.LinearGradient(0, 1380, 0, H)
+    g.add_color_stop_rgba(0, *hexc('#B07A50')); g.add_color_stop_rgba(1, *hexc('#7A4E32'))
+    ctx.rectangle(-500, 1380, W + 1000, H - 1380 + 400); ctx.set_source(g); ctx.fill()
+    for j in range(8):
+        setc(ctx, '#5E3A22', 0.25); ctx.set_line_width(3); ctx.move_to(-500, 1420 + j * 70 + j * j * 4); ctx.line_to(W + 500, 1420 + j * 70 + j * j * 4); ctx.stroke()
+    setc(ctx, '#FFF4E6'); ctx.rectangle(-500, 1360, W + 1000, 24); ctx.fill()                         # skirting board
+    # window
+    wx, wy, ww, wh = 640, 300, 380, 560
+    setc(ctx, '#FFF8EE'); rrect(ctx, wx - 22, wy - 22, ww + 44, wh + 44, 10); ctx.fill()
+    g = cairo.LinearGradient(0, wy, 0, wy + wh)
+    g.add_color_stop_rgba(0, *hexc('#9ED4F2')); g.add_color_stop_rgba(0.7, *hexc('#FFE2B0')); g.add_color_stop_rgba(1, *hexc('#FFC48A'))
+    ctx.rectangle(wx, wy, ww, wh); ctx.set_source(g); ctx.fill()
+    ctx.save(); ctx.rectangle(wx, wy, ww, wh); ctx.clip()
+    glow(ctx, wx + ww * 0.7, wy + wh * 0.75, 340, '#FFF2C8', 0.9 * sun)
+    setc(ctx, '#FFFBEA', sun); circle(ctx, wx + ww * 0.7, wy + wh * 0.75, 60); ctx.fill()
+    for j, (hx, hh) in enumerate(((wx + 20, 120), (wx + 140, 90), (wx + 250, 140))):                  # roofs + a tree
+        setc(ctx, '#C98A7A', 0.7); ctx.rectangle(hx, wy + wh - hh, 100, hh); ctx.fill()
+        poly(ctx, [(hx - 10, wy + wh - hh), (hx + 50, wy + wh - hh - 50), (hx + 110, wy + wh - hh)]); setc(ctx, '#A86A5E', 0.7); ctx.fill()
+    setc(ctx, '#7FA86A', 0.8); circle(ctx, wx + 60, wy + wh - 150, 70); ctx.fill(); circle(ctx, wx + 110, wy + wh - 190, 60); ctx.fill()
+    ctx.restore()
+    setc(ctx, '#FFF8EE'); ctx.rectangle(wx + ww / 2 - 8, wy, 16, wh); ctx.fill(); ctx.rectangle(wx, wy + wh * 0.45, ww, 16); ctx.fill()
+    for sx in (-1, 1):                                                                                  # sheer curtains
+        x0 = wx - 60 if sx < 0 else wx + ww - 40
+        g = cairo.LinearGradient(x0, 0, x0 + 100, 0)
+        g.add_color_stop_rgba(0, 1, 0.93, 0.92, 0.85); g.add_color_stop_rgba(1, 1, 0.9, 0.9, 0.55)
+        ctx.move_to(x0, wy - 60)
+        for k in range(0, wh + 160, 40):
+            ctx.line_to(x0 + 6 * math.sin(k * 0.05 + t * 0.8), wy - 60 + k)
+        for k in range(wh + 160, 0, -40):
+            ctx.line_to(x0 + 100 + 8 * math.sin(k * 0.04 + t * 0.7 + 1), wy - 60 + k)
+        ctx.close_path(); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#C9A68A'); ctx.rectangle(wx - 90, wy - 70, ww + 180, 12); ctx.fill()
+    # sunbeam falling down-left from the window onto wall + floor
+    g = cairo.LinearGradient(wx + ww, wy, wx - 300, 1700)
+    g.add_color_stop_rgba(0, 1, 0.92, 0.7, 0.35 * sun); g.add_color_stop_rgba(1, 1, 0.85, 0.6, 0.0)
+    poly(ctx, [(wx, wy), (wx + ww, wy), (wx + ww - 160, 1900), (wx - 520, 1900)]); ctx.set_source(g); ctx.fill()
+    fairy_lights(ctx, -20, 150, 1100, 170, 110, t)
+    wall_calendar(ctx, 120, 330, 300, 380, flip=cal_flip, year2='2026')
+    # abstract sunset poster (invented art)
+    px, py = 445, 400
+    setc(ctx, '#FFFFFF'); rrect(ctx, px, py, 150, 210, 4); ctx.fill()
+    vgrad(ctx, px + 10, py + 10, 130, 190, '#FF8A7A', '#FFD39A'); setc(ctx, '#FFF2C0'); circle(ctx, px + 75, py + 130, 30); ctx.fill()
+    setc(ctx, '#3A4A6A'); ctx.rectangle(px + 10, py + 150, 130, 50); ctx.fill()
+    # nightstand + phone
+    nx = 860
+    setc(ctx, '#000000', 0.25); ellipse(ctx, nx + 110, 1600, 150, 18); ctx.fill()
+    vgrad(ctx, nx, 1200, 230, 400, '#E8D3BC', '#BFA48A'); rrect(ctx, nx, 1200, 230, 400, 10); ctx.fill()
+    setc(ctx, '#A88C72'); ctx.rectangle(nx + 20, 1300, 190, 6); ctx.fill(); circle(ctx, nx + 115, 1260, 8); ctx.fill()
+    setc(ctx, '#F4E9DA'); ctx.rectangle(nx - 10, 1190, 250, 20); ctx.fill()
+    bz = math.sin(t * 90) * 4 * buzz
+    setc(ctx, '#1A1C22'); rrect(ctx, nx + 60 + bz, 1168, 120, 24, 6); ctx.fill()
+    if phone_glow > 0:
+        glow(ctx, nx + 120 + bz, 1170, 160, '#BFE0FF', 0.55 * phone_glow)
+        setc(ctx, '#CFE6FF', phone_glow); rrect(ctx, nx + 66 + bz, 1166, 108, 8, 3); ctx.fill()
+        if buzz > 0:
+            setc(ctx, '#FFFFFF', 0.7 * buzz); ctx.set_line_width(4)
+            for sx in (-1, 1):
+                for r in (1, 2):
+                    cx = nx + 120 + sx * (75 + r * 18)
+                    ctx.move_to(cx, 1160); ctx.line_to(cx + sx * 8, 1176); ctx.line_to(cx, 1192); ctx.stroke()
+    # bed: headboard on the left, mattress, pillow
+    setc(ctx, '#000000', 0.25); ellipse(ctx, 380, 1640, 520, 30); ctx.fill()
+    vgrad(ctx, -40, 900, 100, 700, '#E6C4A2', '#B88E6A'); rrect(ctx, -40, 900, 100, 720, 20); ctx.fill()
+    vgrad(ctx, -40, 1250, 860, 380, '#F7EFE6', '#D9C8B8'); rrect(ctx, -40, 1250, 860, 380, 24); ctx.fill()
+    setc(ctx, '#B88E6A'); ctx.rectangle(760, 1560, 30, 80); ctx.fill()
+    setc(ctx, '#FFFFFF'); rrect(ctx, 60, 1150, 260, 110, 50); ctx.fill()
+    setc(ctx, '#E9DDD2'); rrect(ctx, 60, 1215, 260, 45, 22); ctx.fill()
+
+def bed_blanket(ctx, x0, x1, y=1236, t=0.0, breathe=0.0):
+    """pastel quilt over the sleeper, from x0 to x1 (draw after the character)"""
+    b = 6 * math.sin(t * 1.6) * breathe
+    g = cairo.LinearGradient(0, y - 40, 0, 1640)
+    g.add_color_stop_rgba(0, *hexc('#F6A9A0')); g.add_color_stop_rgba(1, *hexc('#D9807A'))
+    ctx.move_to(x0, 1640); ctx.line_to(x0, y + 20)
+    ctx.curve_to(x0 + 60, y - 70 - b, x0 + 260, y - 80 - b, x0 + 420, y - 50)
+    ctx.curve_to(x1 - 150, y - 30, x1 - 40, y - 20, x1, y + 30)
+    ctx.line_to(x1 + 20, 1640); ctx.close_path(); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.35); ctx.set_line_width(6)
+    for k in range(1, 5):
+        xx = x0 + (x1 - x0) * k / 5
+        ctx.move_to(xx, y - 40); ctx.line_to(xx - 20, 1640); ctx.stroke()
+    setc(ctx, '#FBE3D8'); ctx.set_line_width(26); ctx.move_to(x0 + 6, y + 20); ctx.curve_to(x0 + 60, y - 62 - b, x0 + 160, y - 74 - b, x0 + 250, y - 72 - b); ctx.stroke()
+
+# ---------------------------------------------------------------- sunny suburb street (sun high on the left)
+N16_HOUSES = [(-80, 300, 260, '#F4C7B0', '#C26A5A'), (230, 260, 230, '#BFD9E8', '#5A6E8A'), (520, 320, 280, '#F7E3A8', '#B5654E'),
+              (870, 280, 240, '#D6E8C8', '#7A5A4A'), (1180, 300, 250, '#F2C2CF', '#6A5A7A'), (1490, 270, 230, '#F4D9B8', '#A0584A')]
+
+def n16_house(ctx, x, base, w, h, wall, roof):
+    setc(ctx, wall); ctx.rectangle(x, base - h, w, h); ctx.fill()
+    g = cairo.LinearGradient(x, 0, x + w, 0)
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.18); g.add_color_stop_rgba(1, 0, 0, 0, 0.12)
+    ctx.rectangle(x, base - h, w, h); ctx.set_source(g); ctx.fill()
+    setc(ctx, roof); poly(ctx, [(x - 24, base - h), (x + w / 2, base - h - w * 0.42), (x + w + 24, base - h)]); ctx.fill()
+    for (fx, fy) in ((0.18, 0.28), (0.58, 0.28)):
+        setc(ctx, '#FFFFFF'); ctx.rectangle(x + w * fx - 6, base - h + h * fy - 6, w * 0.26 + 12, h * 0.26 + 12); ctx.fill()
+        vgrad(ctx, x + w * fx, base - h + h * fy, w * 0.26, h * 0.26, '#BFE3F7', '#8FB8D6'); ctx.rectangle(x + w * fx, base - h + h * fy, w * 0.26, h * 0.26); ctx.fill()
+        setc(ctx, '#FFFFFF', 0.5); poly(ctx, [(x + w * fx, base - h + h * fy + h * 0.2), (x + w * fx + w * 0.12, base - h + h * fy), (x + w * fx + w * 0.18, base - h + h * fy), (x + w * fx, base - h + h * fy + h * 0.26)]); ctx.fill()
+    setc(ctx, _darken(roof, 0.9)); rrect(ctx, x + w * 0.42, base - h * 0.36, w * 0.18, h * 0.36, 6); ctx.fill()
+
+def round_tree(ctx, x, y, h, t=0.0, col='#6E9E58', seed=0):
+    setc(ctx, '#6A4A32'); ctx.rectangle(x - h * 0.04, y - h * 0.45, h * 0.08, h * 0.45); ctx.fill()
+    rng = np.random.default_rng(seed)
+    sw = 4 * math.sin(t * 0.9 + seed)
+    for _ in range(7):
+        dx, dy, r = rng.uniform(-0.25, 0.25), rng.uniform(-0.85, -0.5), rng.uniform(0.18, 0.28)
+        setc(ctx, _darken(col, rng.uniform(0.85, 1.05))); circle(ctx, x + dx * h + sw, y + dy * h, r * h); ctx.fill()
+    setc(ctx, '#FFF2C0', 0.25); circle(ctx, x - h * 0.12 + sw, y - h * 0.78, h * 0.16); ctx.fill()
+
+def suburb(ctx, t, pan=0.0, horizon=1060, golden=0.0, clouds=True):
+    """pastel houses behind a lawn, a wide sidewalk in front (perspective joints). golden 0..1 = sunset light"""
+    top = _mixc('#78C2EE', '#E07A6A', golden); low = _mixc('#FFE6C0', '#FFC27A', golden)
+    g = cairo.LinearGradient(0, 0, 0, horizon); g.add_color_stop_rgba(0, *top); g.add_color_stop_rgba(1, *low)
+    ctx.rectangle(-500, -500, 2100, horizon + 520); ctx.set_source(g); ctx.fill()
+    sx, sy = lerp(200, 300, golden), lerp(330, horizon - 160, golden)
+    glow(ctx, sx, sy, 520, '#FFF4D0', 0.75); setc(ctx, '#FFFBE8'); circle(ctx, sx, sy, 70); ctx.fill()
+    if clouds:
+        for j in range(5):
+            cx = ((j * 290 + t * 8 - pan * 0.1) % 1600) - 250; cy = 180 + (j * 97) % 260
+            setc(ctx, '#FFFFFF', 0.75)
+            for (dx, dy, r) in ((0, 0, 60), (60, -20, 70), (130, 0, 55), (60, 20, 60)):
+                circle(ctx, cx + dx, cy + dy, r); ctx.fill()
+    base = horizon
+    for (x, w, h, wall, roof) in N16_HOUSES:
+        xx = ((x - pan * 0.6) % 1900) - 350
+        n16_house(ctx, xx, base, w, h, wall, roof)
+    for j in range(7):
+        round_tree(ctx, ((j * 270 + 120 - pan * 0.6) % 1900) - 350, base + 10, 300 + (j * 53) % 90, t, seed=j)
+    setc(ctx, '#8CBF6A'); ctx.rectangle(-500, base, 2100, 70); ctx.fill()
+    setc(ctx, '#6FA352'); ctx.rectangle(-500, base + 56, 2100, 14); ctx.fill()
+    g = cairo.LinearGradient(0, base + 70, 0, H)
+    g.add_color_stop_rgba(0, *_mixc('#E9DCCB', '#E8B898', golden)); g.add_color_stop_rgba(1, *_mixc('#CDB9A4', '#B88A70', golden))
+    ctx.rectangle(-500, base + 70, 2100, H); ctx.set_source(g); ctx.fill()
+    vx = 540
+    for q in range(-14, 15):                                                    # paving joints converging upward
+        x0 = vx + q * 90 - (pan % 90)
+        setc(ctx, '#A8957F', 0.45); ctx.set_line_width(3)
+        ctx.move_to(vx + (x0 - vx) * 0.25, base + 70); ctx.line_to(vx + (x0 - vx) * 2.4, H + 40); ctx.stroke()
+    for j in range(9):
+        z = 1 + j * 0.6
+        y = base + 70 + 1100 / z - 1100 / 5.8
+        if base + 70 < y < H:
+            setc(ctx, '#A8957F', 0.4); ctx.set_line_width(max(1, 4 / z ** 0.5)); ctx.move_to(-500, y); ctx.line_to(1600, y); ctx.stroke()
+
+def n16_shadow(ctx, x, y, w, a=0.3):
+    """soft contact shadow pushed to the right (sun on the left)"""
+    x = x + w * 0.2
+    g = cairo.RadialGradient(x, y, 0, x, y, w)
+    g.add_color_stop_rgba(0, 0.35, 0.22, 0.15, a); g.add_color_stop_rgba(1, 0.35, 0.22, 0.15, 0)
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.16); ctx.translate(-x, -y)
+    circle(ctx, x, y, w); ctx.set_source(g); ctx.fill(); ctx.restore()
+
+# ---------------------------------------------------------------- phones, selfies, feeds (generic, invented UI)
+def phone_body(ctx, cx, cy, w, h, ang=0.0, col='#1C1D22'):
+    """draws a phone centred at (cx, cy) and leaves the context transformed into screen space:
+    returns (sx, sy, sw, sh) for the screen. Caller must ctx.restore() once when done."""
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang)
+    setc(ctx, '#000000', 0.25); rrect(ctx, -w / 2 + 14, -h / 2 + 18, w, h, w * 0.12); ctx.fill()
+    setc(ctx, col); rrect(ctx, -w / 2, -h / 2, w, h, w * 0.12); ctx.fill()
+    setc(ctx, '#4A4C55'); ctx.set_line_width(3); rrect(ctx, -w / 2 + 2, -h / 2 + 2, w - 4, h - 4, w * 0.12); ctx.stroke()
+    m = w * 0.045
+    sx, sy, sw, sh = -w / 2 + m, -h / 2 + m * 2.6, w - 2 * m, h - m * 5.2
+    setc(ctx, '#2A2C33'); circle(ctx, 0, -h / 2 + m * 1.3, m * 0.35); ctx.fill()               # front camera
+    setc(ctx, '#2A2C33'); rrect(ctx, -w * 0.09, h / 2 - m * 2.0, w * 0.18, m * 0.9, m * 0.45); ctx.fill()  # home button
+    return sx, sy, sw, sh
+
+def pov_hands(ctx, cx, cy, w, h, skin='#C68A5E', ang=0.0):
+    """two hands holding a phone from below (drawn over the phone's lower corners)"""
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang)
+    for sx in (-1, 1):
+        setc(ctx, _darken(skin, 0.92)); ellipse(ctx, sx * (w / 2 + 30), h / 2 + 90, 150, 170); ctx.fill()
+        setc(ctx, skin)
+        for k in range(3):
+            ellipse(ctx, sx * (w / 2 + 6), h / 2 - 120 - k * 70, 34, 30); ctx.fill()
+        ctx.save(); ctx.translate(sx * (w / 2 - 40), h / 2 - 10); ctx.rotate(-sx * 0.6)
+        ellipse(ctx, 0, 0, 34, 80); ctx.fill(); ctx.restore()                                        # thumb
+        setc(ctx, '#F2D2C0', 0.6); ctx.save(); ctx.translate(sx * (w / 2 - 52), h / 2 - 66); ctx.rotate(-sx * 0.6)
+        ellipse(ctx, 0, 0, 16, 20); ctx.fill(); ctx.restore()
+    ctx.restore()
+
+def dog_ears(ctx, hx, hy, R, a=1.0, wiggle=0.0, tongue=0.0, mx=0.0):
+    """generic filter overlay: floppy cartoon dog ears + nose (+ tongue) on a front-facing head of radius R"""
+    for sx in (-1, 1):
+        ctx.save(); ctx.translate(hx + sx * R * 0.72, hy - R * 0.62); ctx.rotate(sx * (0.5 + 0.12 * wiggle))
+        setc(ctx, '#8A5A3A', a); ellipse(ctx, 0, R * 0.32, R * 0.34, R * 0.62); ctx.fill()
+        setc(ctx, '#D99A86', a); ellipse(ctx, 0, R * 0.36, R * 0.18, R * 0.42); ctx.fill()
+        ctx.restore()
+    setc(ctx, '#2A1A16', a); ellipse(ctx, hx + mx, hy + R * 0.24, R * 0.2, R * 0.13); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.6 * a); ellipse(ctx, hx + mx - R * 0.06, hy + R * 0.2, R * 0.06, R * 0.035); ctx.fill()
+    if tongue > 0:
+        setc(ctx, '#F2708A', a); ellipse(ctx, hx + mx, hy + R * 0.62 + R * 0.12 * tongue, R * 0.14, R * 0.1 + R * 0.16 * tongue); ctx.fill()
+        setc(ctx, '#C84A66', a); ctx.set_line_width(R * 0.03); ctx.move_to(hx + mx, hy + R * 0.56); ctx.line_to(hx + mx, hy + R * 0.7 + R * 0.12 * tongue); ctx.stroke()
+
+def flower_crown(ctx, hx, hy, R, a=1.0, k=1.0):
+    """a ring of little flowers around the top of a front-facing head; k 0..1 grows them in left to right"""
+    cols = ('#FF8FA8', '#FFD36A', '#FFFFFF', '#C9A0F0', '#FF9E6A')
+    n = 9
+    for j in range(n):
+        u = j / (n - 1)
+        if u > k:
+            break
+        ang = math.pi * (1.12 + 0.76 * u)
+        fx, fy = hx + math.cos(ang) * R * 0.95, hy + math.sin(ang) * R * 0.78 - R * 0.1
+        setc(ctx, '#5A8A4A', a); ellipse(ctx, fx + R * 0.1, fy + R * 0.06, R * 0.1, R * 0.05); ctx.fill()
+        c = cols[j % len(cols)]
+        for p in range(5):
+            pa = p * 2 * math.pi / 5 + j
+            setc(ctx, c, a); circle(ctx, fx + math.cos(pa) * R * 0.075, fy + math.sin(pa) * R * 0.075, R * 0.07); ctx.fill()
+        setc(ctx, '#FFC23A' if c != '#FFD36A' else '#E0703A', a); circle(ctx, fx, fy, R * 0.045); ctx.fill()
+
+def selfie(ctx, x, y, w, h, look, bg=('#FFD1B8', '#FF9EAA'), ears=1.0, crown=0.0, t=0.0, tilt=0.0, tongue=0.0, peace=False, seed=0):
+    """a square-ish selfie photo: head and shoulders of `look`, optional dog-ear filter / flower crown"""
+    ctx.save(); rrect(ctx, x, y, w, h, 18); ctx.clip()
+    vgrad(ctx, x, y, w, h, bg[0], bg[1])
+    glow(ctx, x + w * 0.8, y + h * 0.15, w * 0.7, '#FFF4D8', 0.5)
+    s = 0.48 * h / 140
+    R = 70 * s
+    hx, hy = x + w / 2 + 6 * math.sin(t * 1.3 + seed) * s, y + 0.47 * h
+    p = n16_pose(look=(0.0, 0.0), blink=blink_at(t, seed), tilt=tilt, mouth=0.25 if tongue > 0 else 0.0,
+                 arm_f=2.75 if peace else 0.08, elbow_f=0.6 if peace else 0.15)
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(tilt * 0.4); ctx.translate(-hx, -hy)
+    draw_character(ctx, hx, hy + 452 * s, s, look, dict(p, tilt=0.0), 0)
+    if ears > 0:
+        dog_ears(ctx, hx, hy, R, a=ears, wiggle=math.sin(t * 5 + seed), tongue=tongue)
+    if crown > 0:
+        flower_crown(ctx, hx, hy, R, a=1.0, k=crown)
+    ctx.restore()
+    if peace:                                                                    # two raised fingers next to the face
+        fx, fy = hx + R * 1.7, hy - R * 0.2
+        setc(ctx, look['skin']); circle(ctx, fx, fy + R * 0.5, R * 0.3); ctx.fill()
+        for d in (-1, 1):
+            ctx.save(); ctx.translate(fx + d * R * 0.1, fy + R * 0.3); ctx.rotate(d * 0.22)
+            rrect(ctx, -R * 0.08, -R * 0.75, R * 0.16, R * 0.75, R * 0.08); ctx.fill(); ctx.restore()
+    ctx.restore()
+
+def heart(ctx, x, y, s, col='#FF4D6D', a=1.0):
+    setc(ctx, col, a)
+    ctx.move_to(x, y + s * 0.35)
+    ctx.curve_to(x - s * 1.1, y - s * 0.35, x - s * 0.5, y - s * 1.05, x, y - s * 0.45)
+    ctx.curve_to(x + s * 0.5, y - s * 1.05, x + s * 1.1, y - s * 0.35, x, y + s * 0.35)
+    ctx.close_path(); ctx.fill()
+
+def chat_icon(ctx, x, y, s, col='#3A3A40', a=1.0):
+    setc(ctx, col, a); ctx.set_line_width(s * 0.16)
+    ellipse(ctx, x, y, s * 0.55, s * 0.45); ctx.stroke()
+    poly(ctx, [(x - s * 0.35, y + s * 0.3), (x - s * 0.5, y + s * 0.62), (x - s * 0.1, y + s * 0.42)]); ctx.fill()
+
+def feed_post(ctx, x, y, w, name, ago, draw_photo, likes='', av='#F2A65A', a=1.0, liked=0.0):
+    """one post of a generic photo feed: avatar, name, time, photo (draw_photo(ctx, x, y, w, h)), heart + comment, likes.
+    returns the post's height."""
+    ctx.save()
+    setc(ctx, av, a); circle(ctx, x + 50, y + 50, 32); ctx.fill()
+    setc(ctx, '#FFFFFF', a); circle(ctx, x + 50, y + 42, 12); ctx.fill(); ellipse(ctx, x + 50, y + 70, 20, 12); ctx.fill()
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(30)
+    setc(ctx, '#262626', a); ctx.move_to(x + 100, y + 48); ctx.show_text(name)
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL); ctx.set_font_size(24)
+    setc(ctx, '#8E8E8E', a); ctx.move_to(x + 100, y + 80); ctx.show_text(ago)
+    ph = w
+    ctx.save(); ctx.rectangle(x, y + 100, w, ph); ctx.clip(); draw_photo(ctx, x, y + 100, w, ph); ctx.restore()
+    yy = y + 100 + ph + 50
+    if liked > 0:
+        heart(ctx, x + 44, yy, 26, '#FF3B5C', a)
+    else:
+        ctx.save(); setc(ctx, '#262626', a); ctx.set_line_width(5)
+        ctx.move_to(x + 44, yy + 9); ctx.curve_to(x + 44 - 28, yy - 9, x + 44 - 13, yy - 27, x + 44, yy - 12)
+        ctx.curve_to(x + 44 + 13, yy - 27, x + 44 + 28, yy - 9, x + 44, yy + 9); ctx.stroke(); ctx.restore()
+    chat_icon(ctx, x + 112, yy - 6, 40, '#262626', a)
+    if likes:
+        ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(26)
+        setc(ctx, '#262626', a); ctx.move_to(x + 24, yy + 62); ctx.show_text(likes)
+    ctx.restore()
+    return 100 + ph + 120
+
+def water_bottle(ctx, x, y, s, ang=0.0, fill=0.3, slosh=0.0, a=1.0):
+    """a clear plastic water bottle, centre (x, y), height ~ 300*s, rotated by ang; water stays level-ish"""
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang)
+    hb, wb = 300 * s, 92 * s
+    ctx.save(); rrect(ctx, -wb / 2, -hb / 2 + 70 * s, wb, hb - 70 * s, 18 * s)
+    ctx.move_to(-wb / 2, -hb / 2 + 80 * s); ctx.curve_to(-wb / 2, -hb / 2 + 40 * s, -18 * s, -hb / 2 + 30 * s, -18 * s, -hb / 2 + 12 * s)
+    ctx.line_to(18 * s, -hb / 2 + 12 * s); ctx.curve_to(18 * s, -hb / 2 + 30 * s, wb / 2, -hb / 2 + 40 * s, wb / 2, -hb / 2 + 80 * s); ctx.close_path()
+    ctx.clip()
+    setc(ctx, '#DDEFFA', 0.55 * a); ctx.paint()
+    # water: level in world space -> counter-rotate
+    ctx.save(); ctx.rotate(-ang)
+    lv = hb / 2 - hb * fill
+    setc(ctx, '#5AB8F0', 0.75 * a)
+    ctx.move_to(-300 * s, lv + 10 * s * math.sin(slosh)); ctx.curve_to(-100 * s, lv - 14 * s * slosh, 100 * s, lv + 14 * s * slosh, 300 * s, lv - 10 * s * math.sin(slosh))
+    ctx.line_to(300 * s, 400 * s); ctx.line_to(-300 * s, 400 * s); ctx.close_path(); ctx.fill()
+    ctx.restore()
+    setc(ctx, '#FFFFFF', 0.55 * a); ctx.rectangle(-wb / 2 + 12 * s, -hb / 2 + 70 * s, 10 * s, hb - 100 * s); ctx.fill()
+    for k in range(4):
+        setc(ctx, '#A8C8DA', 0.5 * a); ctx.rectangle(-wb / 2, -hb / 2 + 110 * s + k * 34 * s, wb, 3 * s); ctx.fill()
+    ctx.restore()
+    setc(ctx, '#3A8AD6', a); ctx.rectangle(-wb / 2, -hb / 2 + 150 * s, wb, 60 * s); ctx.fill()             # blank label
+    setc(ctx, '#FFFFFF', 0.85 * a); rrect(ctx, -wb / 2 + 14 * s, -hb / 2 + 170 * s, wb - 28 * s, 18 * s, 9 * s); ctx.fill()
+    setc(ctx, '#2A6AB8', a); rrect(ctx, -22 * s, -hb / 2 - 14 * s, 44 * s, 30 * s, 6 * s); ctx.fill()           # cap
+    setc(ctx, '#FFFFFF', 0.3 * a); ctx.rectangle(-22 * s, -hb / 2 - 4 * s, 44 * s, 4 * s); ctx.fill()
+    ctx.restore()
+
+def critter(ctx, x, y, s, t=0.0, hop=1.0, col='#FFA65A', blink=0.0, a=1.0):
+    """an invented cute street creature (not from any game): round, two long ears, a leaf sprout, big eyes. feet at (x, y)"""
+    b = abs(math.sin(t * 5)) * 26 * s * hop
+    sq = 1 + 0.06 * math.cos(t * 10) * hop
+    ctx.save(); ctx.translate(x, y - b)
+    setc(ctx, '#000000', 0.18 * a); ellipse(ctx, 0, b, 60 * s, 10 * s); ctx.fill()
+    ctx.scale(1 / sq, sq)
+    for sx in (-1, 1):
+        ctx.save(); ctx.translate(sx * 30 * s, -100 * s); ctx.rotate(sx * 0.35 + 0.08 * math.sin(t * 4 + sx))
+        setc(ctx, _darken(col, 0.85), a); ellipse(ctx, 0, -40 * s, 17 * s, 46 * s); ctx.fill()
+        setc(ctx, '#FFD8C8', a); ellipse(ctx, 0, -36 * s, 8 * s, 30 * s); ctx.fill(); ctx.restore()
+    setc(ctx, col, a); ellipse(ctx, 0, -58 * s, 62 * s, 58 * s); ctx.fill()
+    setc(ctx, '#FFF0DA', a); ellipse(ctx, 0, -38 * s, 38 * s, 30 * s); ctx.fill()
+    setc(ctx, '#4E9A4A', a); ctx.save(); ctx.translate(0, -114 * s); ctx.rotate(0.4 + 0.1 * math.sin(t * 3))
+    ellipse(ctx, 12 * s, -6 * s, 18 * s, 8 * s); ctx.fill(); ctx.restore()
+    for sx in (-1, 1):
+        setc(ctx, '#2A1A16', a); ellipse(ctx, sx * 22 * s, -68 * s, 11 * s, 14 * s * (1 - 0.9 * blink)); ctx.fill()
+        if blink < 0.5:
+            setc(ctx, '#FFFFFF', a); circle(ctx, sx * 22 * s + 4 * s, -73 * s, 4 * s); ctx.fill()
+        setc(ctx, '#FF8A8A', 0.6 * a); ellipse(ctx, sx * 40 * s, -50 * s, 9 * s, 5 * s); ctx.fill()
+    setc(ctx, '#2A1A16', a); ctx.set_line_width(3 * s); ctx.arc(0, -56 * s, 7 * s, 0.2, math.pi - 0.2); ctx.stroke()
+    setc(ctx, _darken(col, 0.8), a); ellipse(ctx, -24 * s, -4 * s, 16 * s, 9 * s); ctx.fill(); ellipse(ctx, 24 * s, -4 * s, 16 * s, 9 * s); ctx.fill()
+    ctx.restore()
+
+def target_rings(ctx, x, y, r, t, col='#7CFF7A', a=1.0):
+    """AR catch reticle: a ring that shrinks and resets around a target"""
+    u = (t * 0.8) % 1
+    ctx.save(); ctx.set_line_width(8)
+    setc(ctx, '#FFFFFF', 0.8 * a); circle(ctx, x, y, r); ctx.stroke()
+    setc(ctx, col, a * (0.4 + 0.6 * u)); circle(ctx, x, y, r * (1 - 0.6 * u)); ctx.stroke()
+    ctx.restore()
+
+def globe(ctx, cx, cy, r, rot=0.0, a=1.0):
+    """a simple Earth: ocean, drifting cartoon continents, terminator shading, atmosphere rim"""
+    glow(ctx, cx, cy, r * 1.35, '#9FD8FF', 0.35 * a)
+    ctx.save(); circle(ctx, cx, cy, r); ctx.clip()
+    g = cairo.RadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r)
+    g.add_color_stop_rgba(0, *hexc('#5EC2F2', a)); g.add_color_stop_rgba(1, *hexc('#1E5AA8', a)); ctx.set_source(g); ctx.paint()
+    conts = [(-0.4, -0.3, 0.42, 0.3), (0.1, 0.25, 0.3, 0.42), (0.55, -0.35, 0.5, 0.28), (1.15, 0.2, 0.36, 0.3), (1.6, -0.2, 0.3, 0.4)]
+    for (u, v, rw, rh) in conts:
+        for wrap in (-2.4, 0, 2.4):
+            px = cx + ((u + rot + 1.2) % 2.4 - 1.2 + wrap) * r
+            setc(ctx, '#7DC36A', a)
+            ellipse(ctx, px, cy + v * r, rw * r, rh * r); ctx.fill()
+            ellipse(ctx, px + rw * r * 0.6, cy + v * r + rh * r * 0.5, rw * r * 0.5, rh * r * 0.6); ctx.fill()
+    g = cairo.LinearGradient(cx - r, 0, cx + r, 0)
+    g.add_color_stop_rgba(0, 1, 1, 0.9, 0.18 * a); g.add_color_stop_rgba(0.55, 0, 0, 0, 0); g.add_color_stop_rgba(1, 0.05, 0.02, 0.15, 0.45 * a)
+    ctx.set_source(g); ctx.paint()
+    ctx.restore()
+    setc(ctx, '#CFEFFF', 0.8 * a); ctx.set_line_width(5); circle(ctx, cx, cy, r); ctx.stroke()
+
+def footprint(ctx, x, y, s, ang, col='#FFFFFF', a=1.0):
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang)
+    setc(ctx, col, a); ellipse(ctx, 0, 0, 7 * s, 12 * s); ctx.fill(); ellipse(ctx, 0, 15 * s, 5 * s, 6 * s); ctx.fill()
+    ctx.restore()
+
+def boombox(ctx, x, y, s, t, beat=0.0, col='#E2574C', a=1.0):
+    """a retro boombox centred at (x, y): speakers pulse with the beat"""
+    ctx.save(); ctx.translate(x, y)
+    setc(ctx, '#2A2A30', a); ctx.set_line_width(8 * s); ctx.move_to(-180 * s, -150 * s); ctx.curve_to(-160 * s, -230 * s, 160 * s, -230 * s, 180 * s, -150 * s); ctx.stroke()
+    setc(ctx, '#000000', 0.25 * a); rrect(ctx, -300 * s + 10, -150 * s + 14, 600 * s, 300 * s, 30 * s); ctx.fill()
+    setc(ctx, col, a); rrect(ctx, -300 * s, -150 * s, 600 * s, 300 * s, 30 * s); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.18 * a); rrect(ctx, -290 * s, -142 * s, 580 * s, 60 * s, 24 * s); ctx.fill()
+    for sx in (-1, 1):
+        cx = sx * 175 * s
+        pr = 92 * s * (1 + 0.06 * beat)
+        setc(ctx, '#2A2A30', a); circle(ctx, cx, 20 * s, 100 * s); ctx.fill()
+        setc(ctx, '#45454E', a); circle(ctx, cx, 20 * s, pr * 0.8); ctx.fill()
+        setc(ctx, '#1A1A20', a); circle(ctx, cx, 20 * s, pr * 0.35); ctx.fill()
+        setc(ctx, '#FFFFFF', 0.15 * a); circle(ctx, cx - 20 * s, 0, pr * 0.2); ctx.fill()
+    setc(ctx, '#2A2A30', a); rrect(ctx, -60 * s, -40 * s, 120 * s, 120 * s, 10 * s); ctx.fill()
+    setc(ctx, '#F4E9DA', a); rrect(ctx, -48 * s, -10 * s, 96 * s, 56 * s, 6 * s); ctx.fill()               # cassette
+    for sx in (-1, 1):
+        setc(ctx, '#2A2A30', a); circle(ctx, sx * 22 * s, 18 * s, 10 * s); ctx.fill()
+    for k in range(5):
+        setc(ctx, '#F4E9DA', a); rrect(ctx, -110 * s + k * 48 * s, -128 * s, 36 * s, 26 * s, 6 * s); ctx.fill()
+    ctx.restore()
+
+def music_note(ctx, x, y, s, col='#FFFFFF', a=1.0, double=False):
+    setc(ctx, col, a)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.35); ellipse(ctx, 0, 0, 16 * s, 11 * s); ctx.fill(); ctx.restore()
+    ctx.rectangle(x + 11 * s, y - 62 * s, 6 * s, 62 * s); ctx.fill()
+    if double:
+        ctx.save(); ctx.translate(x + 50 * s, y - 8 * s); ctx.rotate(-0.35); ellipse(ctx, 0, 0, 16 * s, 11 * s); ctx.fill(); ctx.restore()
+        ctx.rectangle(x + 61 * s, y - 70 * s, 6 * s, 62 * s); ctx.fill()
+        poly(ctx, [(x + 11 * s, y - 62 * s), (x + 67 * s, y - 70 * s), (x + 67 * s, y - 56 * s), (x + 11 * s, y - 48 * s)]); ctx.fill()
+    else:
+        ctx.move_to(x + 17 * s, y - 62 * s); ctx.curve_to(x + 40 * s, y - 50 * s, x + 44 * s, y - 34 * s, x + 32 * s, y - 20 * s)
+        ctx.curve_to(x + 36 * s, y - 36 * s, x + 30 * s, y - 44 * s, x + 17 * s, y - 46 * s); ctx.close_path(); ctx.fill()
+
+def eq_bars(ctx, x, y, w, h, t, n=9, col='#FFD36A', a=1.0, seed=0):
+    """equalizer bars that move the same way for the same t (same song everywhere)"""
+    bw = w / n
+    for j in range(n):
+        v = 0.25 + 0.75 * abs(math.sin(t * (3.1 + (j % 4) * 0.7) + j * 1.3)) * (0.6 + 0.4 * math.sin(t * 2.0 + j))
+        setc(ctx, col, a); rrect(ctx, x + j * bw + bw * 0.15, y - h * v, bw * 0.7, h * v, bw * 0.2); ctx.fill()
+
+def polaroid(ctx, cx, cy, w, ang, draw_photo, a=1.0, cap=''):
+    """an instant photo with a thick white frame; draw_photo(ctx, x, y, w, h) fills the picture area"""
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang)
+    h = w * 1.2
+    setc(ctx, '#000000', 0.3 * a); rrect(ctx, -w / 2 + 14, -h / 2 + 18, w, h, 6); ctx.fill()
+    setc(ctx, '#FBF8F2', a); rrect(ctx, -w / 2, -h / 2, w, h, 6); ctx.fill()
+    m = w * 0.06
+    ctx.save(); ctx.rectangle(-w / 2 + m, -h / 2 + m, w - 2 * m, w - 2 * m); ctx.clip()
+    draw_photo(ctx, -w / 2 + m, -h / 2 + m, w - 2 * m, w - 2 * m); ctx.restore()
+    if cap:
+        ctx.select_font_face('Patrick Hand'); ctx.set_font_size(w * 0.09); setc(ctx, '#3A3A44', a)
+        ext = ctx.text_extents(cap); ctx.move_to(-ext.x_advance / 2, h / 2 - m * 1.4); ctx.show_text(cap)
+    ctx.restore()
