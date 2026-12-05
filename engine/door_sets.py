@@ -817,3 +817,207 @@ def lake_memory(ctx, t, fall=0.0, laugh=1.0):
             a_ = math.pi * (0.15 + 0.7 * d / 6)
             dx, dy = math.cos(a_) * 120 * k, -math.sin(a_) * 200 * k + 260 * k * k
             setc(ctx, '#FFF4DE', 0.85 * (1 - k)); circle(ctx, 760 + dx, 1240 + dy, 9); ctx.fill()
+
+
+# ---------------------------------------------------------------- Part 3 additions
+GAP = (760, 1200)                        # under_door: the strip under the door on screen (top, bottom)
+
+
+def _sneaker_front(ctx, cx, by, s, a=1.0, tremble=0.0, t=0.0):
+    """Jayden's white sneaker seen from the front (toe toward us), with the pants hem above. by = sole bottom."""
+    ox = tremble * 3 * math.sin(t * 47 + cx)
+    ctx.save(); ctx.translate(cx + ox, by); ctx.scale(s, s)
+    setc(ctx, LOOKS['jayden']['pants'], a); rrect(ctx, -70, -560, 140, 470, 20); ctx.fill()          # leg + hem
+    setc(ctx, '#000000', 0.35 * a); ctx.rectangle(-70, -110, 140, 12); ctx.fill()
+    setc(ctx, '#BFC6CC', a); rrect(ctx, -46, -140, 92, 60, 18); ctx.fill()                            # ankle sock
+    setc(ctx, '#EDEDED', a); rrect(ctx, -86, -112, 172, 104, 46); ctx.fill()                          # upper
+    setc(ctx, '#FFFFFF', a); ellipse(ctx, 0, -40, 74, 38); ctx.fill()                                 # toe cap
+    setc(ctx, '#A9B1B8', a); ctx.set_line_width(5)
+    for k in range(3):                                                                               # laces
+        ctx.move_to(-26, -96 + k * 16); ctx.line_to(26, -96 + k * 16); ctx.stroke()
+    setc(ctx, '#8E979F', a); rrect(ctx, -92, -26, 184, 26, 12); ctx.fill()                            # sole
+    setc(ctx, '#000000', 0.5 * a); ellipse(ctx, 0, 2, 110, 10); ctx.fill()                            # contact shadow
+    ctx.restore()
+
+
+def _gray_foot(ctx, hx, by, s, a=1.0, curl=0.0, t=0.0, shade=0.0):
+    """a bare, gray, far-too-long foot in profile (heel at hx, toes pointing right), a bony shin going up out of frame.
+    The toes are long like fingers, jointed, pale nails; curl 0..1 = they slowly lift and grip the floor.
+    shade darkens it (the foot further back). No blood, no wounds."""
+    ctx.save(); ctx.translate(hx, by); ctx.scale(s, s)
+    skin = _darken('#8C9398', 1 - 0.25 * shade); sh = _darken('#8C9398', 0.78 - 0.2 * shade); dk = '#41474B'
+    setc(ctx, '#000000', 0.45 * a); ellipse(ctx, 170, 4, 300, 14); ctx.fill()                         # contact shadow
+    # shin (thin, bony) up into the dark
+    setc(ctx, sh, a); poly(ctx, [(-28, -900), (34, -900), (46, -150), (-34, -150)]); ctx.fill()
+    setc(ctx, skin, a); poly(ctx, [(-16, -900), (30, -900), (40, -150), (-20, -150)]); ctx.fill()
+    setc(ctx, dk, 0.5 * a); ctx.set_line_width(5); ctx.move_to(34, -880); ctx.line_to(42, -170); ctx.stroke()  # shin bone edge
+    # the foot: heel, high arch, long top sloping to the toes
+    ctx.move_to(-34, -160); ctx.curve_to(-70, -110, -78, -40, -58, -6)
+    ctx.curve_to(-40, 4, 10, 2, 40, -2)                                     # heel pad
+    ctx.curve_to(80, -24, 130, -26, 170, -6)                                # arch (lifted)
+    ctx.line_to(250, -4); ctx.curve_to(250, -40, 220, -60, 170, -78)        # ball of the foot -> top
+    ctx.curve_to(110, -100, 70, -130, 44, -165); ctx.close_path()
+    setc(ctx, skin, a); ctx.fill()
+    setc(ctx, sh, 0.8 * a); ellipse(ctx, -20, -70, 34, 22); ctx.fill()     # ankle bone
+    setc(ctx, dk, 0.45 * a); ctx.set_line_width(4)                          # tendons on top
+    for k in range(3):
+        ctx.move_to(50 + k * 10, -150 + k * 8); ctx.curve_to(110, -110 + k * 10, 170, -80 + k * 12, 230, -40 + k * 12); ctx.stroke()
+    # four long toes (far ones first, darker), each three segments with knuckle bumps, bulbous tips
+    for k, (dy, tl, dark_) in enumerate(((-58, 190, 0.38), (-42, 225, 0.26), (-26, 245, 0.13), (-10, 225, 0.0))):
+        ctx.save(); ctx.translate(226, dy)
+        c = ease(curl) * (0.25 + 0.15 * math.sin(t * 1.4 + k))
+        col = _darken('#8C9398', 1 - 0.25 * shade - dark_)
+        seg = tl / 3
+        ctx.rotate(0.08 + 0.02 * k)
+        for j in range(3):
+            if j:
+                ctx.rotate(c if j == 2 else 0.4 * c)
+            setc(ctx, '#000000', 0.25 * a); rrect(ctx, -6, -14, seg + 14, 32, 15); ctx.fill()
+            setc(ctx, col, a); rrect(ctx, -6, -16, seg + 12, 30, 15); ctx.fill()
+            setc(ctx, _darken(col, 1.12), 0.6 * a); ellipse(ctx, seg - 2, -10, 12, 7); ctx.fill()   # knuckle bump
+            setc(ctx, dk, 0.5 * a); ctx.rectangle(seg - 1, -2, 3, 10); ctx.fill()                     # joint crease
+            ctx.translate(seg, 0)
+        setc(ctx, col, a); circle(ctx, 0, -1, 17); ctx.fill()                                         # fat tip
+        setc(ctx, '#C3C8CA', 0.85 * a); rrect(ctx, -16, -16, 20, 11, 5); ctx.fill()                  # pale nail
+        ctx.restore()
+    ctx.restore()
+
+
+def under_door(ctx, t, jay=1.0, second=0.0, shake=0.0, curl=0.0, red=0.0):
+    """POV lying flat on the floor, cheek on the tiles, looking through the gap under the door: the bottom of the dark
+    door above, the lit hallway floor in the strip (GAP), Jayden's sneakers right at the door (cut off by the door
+    edge), and with second 0..1 a pair of bare gray feet (profile, toes far too long) standing right behind him.
+    shake = his feet tremble; curl = the gray toes grip; red = alarm in the hall."""
+    gt, gb = GAP
+    # hallway floor seen through the gap
+    vgrad(ctx, 0, gt, W, gb - gt, '#A3B8C4', '#E6F0F4')
+    setc(ctx, '#7E93A0', 0.4); ctx.set_line_width(3)
+    for k in range(-12, 20):                                         # tile seams converging to the far end
+        ctx.move_to(540 + k * 26, gt); ctx.line_to(540 + k * 230, gb); ctx.stroke()
+    for k in range(7):
+        yy = gt + (k + 1) ** 1.8 * 8
+        ctx.move_to(0, yy); ctx.line_to(W, yy); ctx.stroke()
+    setc(ctx, '#4F6876', 0.7); ctx.rectangle(0, gt, W, 40); ctx.fill()                 # far lockers' bases
+    glow(ctx, 540, gt + 60, 760, '#FFFFFF', 0.35)
+    if second > 0:
+        a2 = ease(second)
+        _gray_foot(ctx, 520, 1005, 0.52, a2, curl, t + 0.7, shade=1.0)                 # far foot
+        _gray_foot(ctx, 425, 1030, 0.6, a2, curl, t)                                   # near foot
+    if jay > 0:
+        _sneaker_front(ctx, 250, gb - 8, 1.55, jay, shake, t)
+        _sneaker_front(ctx, 840, gb - 12, 1.55, jay, shake, t + 0.4)
+    if red > 0:
+        pulse = 0.6 + 0.4 * math.sin(t * 2 * math.pi * 1.2)
+        setc(ctx, '#FF2020', 0.22 * red * pulse); ctx.rectangle(0, gt, W, gb - gt); ctx.fill()
+    # the bottom of the door (dark, from inside the dark room) with its kick plate edge
+    g = cairo.LinearGradient(0, 0, 0, gt)
+    g.add_color_stop_rgb(0, 0.03, 0.025, 0.025); g.add_color_stop_rgb(1, 0.09, 0.08, 0.08)
+    ctx.rectangle(0, 0, W, gt); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#22272C'); ctx.rectangle(0, gt - 260, W, 260); ctx.fill()               # kick plate
+    setc(ctx, '#9FC4D8', 0.4); ctx.rectangle(0, gt - 6, W, 6); ctx.fill()              # rim light on its edge
+    setc(ctx, '#9FC4D8', 0.10); ctx.rectangle(0, gt - 260, W, 4); ctx.fill()
+    # the room floor right under your face: dark, with the gap's light spilling toward you
+    vgrad(ctx, 0, gb, W, H - gb, '#1E262C', '#040506')
+    setc(ctx, '#9FC4D8', 0.6); ctx.rectangle(0, gb, W, 4); ctx.fill()                  # threshold edge
+    g = cairo.LinearGradient(0, gb, 0, H)
+    g.add_color_stop_rgba(0, 0.8, 0.9, 0.95, 0.22); g.add_color_stop_rgba(1, 0.8, 0.9, 0.95, 0.0)
+    ctx.rectangle(0, gb, W, H - gb); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#000000', 0.35); ctx.set_line_width(4)
+    for k in range(-6, 12):
+        ctx.move_to(540 + k * 240, gb); ctx.line_to(540 + k * 800, H); ctx.stroke()
+
+
+def _gray_figure(ctx, cx, top, s, a, reach=0.0, t=0.0, part='all'):
+    """the thing: very tall and thin, gray, head bent under the ceiling, a smooth face with two dark hollows,
+    one long arm reaching forward-down (reach 0..1) with long fingers. Silhouette-like, no gore."""
+    if a <= 0:
+        return
+    ctx.save(); ctx.translate(cx, top); ctx.scale(s, s)
+    body, dk = '#7D858A', '#565D62'
+    sway = 6 * math.sin(t * 0.8)
+    if part == 'arm':
+        _figure_arm(ctx, body, a, reach, sway)
+        ctx.restore(); return
+    setc(ctx, dk, a)                                                       # torso, narrow, too long
+    poly(ctx, [(-105 + sway, 160), (105 + sway, 160), (70, 1300), (-70, 1300)]); ctx.fill()
+    setc(ctx, body, a)
+    poly(ctx, [(-95 + sway, 165), (70 + sway, 165), (45, 1290), (-60, 1290)]); ctx.fill()
+    setc(ctx, '#CFE6F0', 0.35 * a); ctx.set_line_width(5)                  # cold rim light on its edge
+    ctx.move_to(-103 + sway, 170); ctx.line_to(-70, 1290); ctx.stroke()
+    setc(ctx, dk, a); ctx.set_line_width(26); ctx.set_line_cap(cairo.LINE_CAP_ROUND)       # the hanging arm
+    ctx.move_to(-100 + sway, 190); ctx.curve_to(-150, 500, -140, 800, -130, 1060); ctx.stroke()
+    ctx.save(); ctx.translate(sway, 70); ctx.rotate(0.35 + 0.03 * math.sin(t * 0.6))         # head, tilted hard
+    setc(ctx, dk, a); ctx.rectangle(-18, 20, 36, 90); ctx.fill()
+    setc(ctx, body, a); ellipse(ctx, 0, -20, 80, 108); ctx.fill()
+    setc(ctx, '#CFE6F0', 0.3 * a); ctx.set_line_width(5); ctx.arc(0, -20, 78, math.pi * 1.05, math.pi * 1.6); ctx.stroke(); ctx.new_path()
+    setc(ctx, '#000000', 0.18 * a); ellipse(ctx, -46, 10, 18, 40); ctx.fill(); ellipse(ctx, 46, 10, 18, 40); ctx.fill()   # hollow cheeks
+    setc(ctx, '#050607', 0.97 * a); ellipse(ctx, -28, -30, 20, 34); ctx.fill(); ellipse(ctx, 28, -30, 20, 34); ctx.fill()
+    setc(ctx, '#000000', 0.55 * a); ellipse(ctx, 0, 48, 26, 5); ctx.fill()
+    ctx.restore()
+    if part == 'all':
+        _figure_arm(ctx, body, a, reach, sway)
+    ctx.restore()
+
+
+def _figure_arm(ctx, body, a, reach, sway):
+    """the reaching arm in figure-local coords: shoulder -> elbow -> long hand coming down over the viewer's shoulder"""
+    u = ease(reach)
+    sh = (95 + sway, 200)
+    el = (lerp(130, 250, u), lerp(620, 560, u))
+    wr = (lerp(60, 150, u), lerp(1000, 900, u))
+    setc(ctx, body, a); ctx.set_line_width(24); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.move_to(*sh); ctx.line_to(*el); ctx.line_to(*wr); ctx.stroke()
+    ang = math.atan2(wr[1] - el[1], wr[0] - el[0])
+    ctx.save(); ctx.translate(*wr); ctx.rotate(ang - math.pi / 2)
+    setc(ctx, body, a); ellipse(ctx, 0, 30, 34, 48); ctx.fill()
+    for k, (fx, fl) in enumerate(((-26, 190), (-9, 230), (9, 225), (26, 180))):
+        ctx.save(); ctx.translate(fx, 60); ctx.rotate((k - 1.5) * 0.08)
+        setc(ctx, body, a); ctx.set_line_width(10); ctx.move_to(0, 0); ctx.line_to(0, fl * 0.6); ctx.stroke()
+        ctx.move_to(0, fl * 0.6); ctx.line_to(4 * (k - 1.5), fl); ctx.stroke()
+        ctx.restore()
+    ctx.restore()
+
+
+def kiln_mirror(ctx, t, fig=0.0, reach=0.0, red=0.0):
+    """close on the polished steel of the kiln: the dark room behind you reflected and bent by the curved metal --
+    you (crouched, staring), the door far back with its lit window, and with fig 0..1 a tall gray figure standing right
+    behind you; reach 0..1 = its long hand comes down toward your shoulder."""
+    # the reflection (drawn squeezed sideways, like a convex surface)
+    vgrad(ctx, 0, 0, W, H, '#1A232D', '#0A0E13')
+    ctx.save(); ctx.translate(540, 960); ctx.scale(0.86, 1.0); ctx.translate(-540, -960)
+    setc(ctx, '#0E141B'); ctx.rectangle(-200, 1250, W + 400, 700); ctx.fill()                  # floor
+    door_unit(ctx, t, 760, 520, 0.42, dark=1.0, red=red, feet=1.0)                             # the door, far back right
+    glow(ctx, 760 + 0.42 * DOOR_W / 2, 1120, 300, '#CFE6F0', 0.12)
+    _gray_figure(ctx, 290, 230, 1.25, 0.95 * ease(fig), reach, t, part='body')
+    # you, close to the steel: head + shoulders, cold rim light, eyes wide
+    pose = default_pose(); pose.update(look=(0.0, 0.0), brow=1.0, mouth=0.25, blink=blink_at(t, 5, 3.3))
+    yx, yy, ys = 720, 1330, 2.5
+    R = 70 * ys
+    setc(ctx, LOOKS['you']['jacket_dark']); ctx.move_to(yx - R * 2.4, H + 200)
+    ctx.curve_to(yx - R * 2.3, yy + R * 1.3, yx - R * 1.2, yy + R * 0.95, yx, yy + R * 0.95)
+    ctx.curve_to(yx + R * 1.2, yy + R * 0.95, yx + R * 2.3, yy + R * 1.3, yx + R * 2.4, H + 200); ctx.close_path(); ctx.fill()
+    draw_head(ctx, yx, yy, ys, LOOKS['you'], pose, 0)
+    _gray_figure(ctx, 290, 230, 1.25, 0.95 * ease(fig), reach, t, part='arm')
+    ctx.restore()
+    setc(ctx, '#0B1622', 0.25); ctx.rectangle(0, 0, W, H); ctx.fill()                        # steel tints it all
+    # steel: vertical cylinder bands, horizontal rings, a hard highlight
+    g = cairo.LinearGradient(0, 0, W, 0)
+    for st, a in ((0, 0.55), (0.12, 0.15), (0.3, 0.0), (0.55, 0.05), (0.78, 0.0), (0.9, 0.3), (1, 0.6)):
+        g.add_color_stop_rgba(st, 0.02, 0.03, 0.04, a)
+    ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+    g = cairo.LinearGradient(0, 0, W, 0)
+    g.add_color_stop_rgba(0.14, 1, 1, 1, 0.0); g.add_color_stop_rgba(0.19, 0.85, 0.92, 0.96, 0.22); g.add_color_stop_rgba(0.24, 1, 1, 1, 0.0)
+    ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+    for yy_ in (150, 760, 1700):                                                               # band seams
+        setc(ctx, '#05080B', 0.85); ctx.rectangle(0, yy_, W, 22); ctx.fill()
+        setc(ctx, '#A8CAD9', 0.25); ctx.rectangle(0, yy_ + 22, W, 3); ctx.fill()
+    for k, (px_, py_) in enumerate(((180, 460), (900, 1200))):                                  # peephole plugs
+        setc(ctx, '#1A1E22'); circle(ctx, px_, py_, 30); ctx.fill()
+        setc(ctx, '#B9B1A2'); circle(ctx, px_, py_, 18); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.025)                                                                # brushed-steel streaks
+    for k in range(40):
+        x = (k * 97) % W
+        ctx.rectangle(x, 0, 2, H); ctx.fill()
+    if red > 0:
+        pulse = 0.6 + 0.4 * math.sin(t * 2 * math.pi * 1.2)
+        setc(ctx, '#FF2020', 0.10 * red * pulse); ctx.rectangle(0, 0, W, H); ctx.fill()
