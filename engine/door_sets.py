@@ -14,6 +14,7 @@ Reusable pieces:
 import math, cairo
 from engine import *
 from lock_sets import text_c
+from engine import _darken
 
 LOOKS['jayden'] = dict(skin='#8D5A3B', hair='#16100C', hairstyle='short', jacket='#D9A930', jacket_dark='#B88C22',
                        pants='#2B2F3A', shoes='#EDEDED', pack=None, hood=True)
@@ -612,3 +613,207 @@ def light_switch(ctx, t, flip=0.0, finger=0.0):
         ctx.restore()
     if flip > 0:
         setc(ctx, '#050A16', 0.7 * ease(prog(flip, 0.55, 1.0))); ctx.rectangle(0, 0, W, H); ctx.fill()
+
+
+# ---------------------------------------------------------------- Part 2 additions
+JW = (300, 110, 480, 1700)               # jayden_window: the narrow window on screen (x, y, w, h)
+
+
+def _hall_close(ctx, x, y, w, h, t, red=0.0):
+    """the hallway right behind the glass, out of focus: big soft lockers, a ceiling light, cold emergency light"""
+    vgrad(ctx, x, y, w, h, '#4D6573', '#22323C')
+    for k in range(-1, 5):                                      # lockers, blurred (soft edges = low contrast)
+        lx = x + k * 170 - 40
+        setc(ctx, '#3C5260', 0.9); rrect(ctx, lx, y + h * 0.36, 150, h * 0.62, 18); ctx.fill()
+        setc(ctx, '#2C3E49', 0.8); rrect(ctx, lx + 20, y + h * 0.42, 110, 16, 8); ctx.fill()
+        setc(ctx, '#5B7383', 0.35); rrect(ctx, lx + 6, y + h * 0.36, 8, h * 0.62, 4); ctx.fill()
+    glow(ctx, x + w * 0.5, y - 40, w * 1.1, '#CFEAF5', 0.45)      # ceiling light above him
+    if red > 0:
+        pulse = 0.6 + 0.4 * math.sin(t * 2 * math.pi * 1.2)
+        setc(ctx, '#FF2020', 0.26 * red * pulse); ctx.rectangle(x, y, w, h); ctx.fill()
+
+
+def _scratched_arm(ctx, t, a):
+    """Jayden lifts his forearm to the glass: hoodie sleeve pushed up, three thin scratches (no blood)"""
+    if a <= 0:
+        return
+    dy = (1 - ease_out(a)) * 800
+    ctx.save(); ctx.translate(0, dy)
+    sk = LOOKS['jayden']['skin']
+    sk_d = _darken(sk, 0.78)
+    # pushed-up sleeve (darker yellow, outlined so it reads against his chest)
+    thick_line(ctx, (40, 2080), (300, 1700), 236, (0, 0, 0, 0.35))
+    thick_line(ctx, (40, 2080), (300, 1700), 220, LOOKS['jayden']['jacket_dark'])
+    setc(ctx, '#7E6418'); ctx.set_line_width(10)
+    for k in range(3):                                                                # bunched folds
+        ctx.move_to(170 + k * 45, 1960 - k * 75); ctx.curve_to(230 + k * 45, 1990 - k * 75, 300 + k * 45, 1975 - k * 75, 350 + k * 45, 1930 - k * 75); ctx.stroke()
+    # forearm: tapers from the elbow to the wrist
+    ctx.move_to(240, 1650); ctx.line_to(360, 1760); ctx.line_to(640, 1395); ctx.line_to(560, 1330); ctx.close_path()
+    setc(ctx, sk); ctx.fill()
+    thick_line(ctx, (300, 1705), (600, 1362), 120, sk)
+    thick_line(ctx, (345, 1745), (625, 1395), 26, sk_d)                                # underside shade
+    # fist, knuckles toward us
+    setc(ctx, sk); rrect(ctx, 560, 1180, 170, 170, 60); ctx.fill()
+    setc(ctx, sk_d)
+    for k in range(4):
+        rrect(ctx, 572 + k * 38, 1188, 34, 70, 16); ctx.fill()
+    setc(ctx, sk)
+    for k in range(4):
+        rrect(ctx, 575 + k * 38, 1192, 28, 60, 13); ctx.fill()
+    setc(ctx, sk_d); rrect(ctx, 548, 1265, 90, 44, 22); ctx.fill()                     # thumb across
+    setc(ctx, sk); rrect(ctx, 552, 1268, 82, 36, 18); ctx.fill()
+    # the scratch: three thin pale lines across the forearm (no blood)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for k in range(3):
+        ox = k * 30
+        for col, wdt in (('#E7B7A6', 11), ('#7A3A2C', 4)):
+            setc(ctx, col, 0.9); ctx.set_line_width(wdt)
+            ctx.move_to(360 + ox, 1600 + ox * 0.4); ctx.curve_to(400 + ox, 1585, 440 + ox, 1560, 500 + ox, 1505 - ox * 0.1); ctx.stroke()
+    ctx.restore()
+
+
+def jayden_window(ctx, t, cry=1.0, arm=0.0, talk=0.0, look=(0.0, 0.0), lean=0.0, fog=0.0, red=0.0, glance_up=0.0,
+                  sway=1.0, wipe=0.0):
+    """POV with your face at the door's narrow wired-glass window: Jayden on the other side, close, lit by the
+    hallway. cry = wet eyes + tear streaks; arm 0..1 = he lifts his scratched forearm; talk = mouth moves;
+    look = his pupils; lean 0..1 = he comes closer; fog = your breath fogging the glass; red = alarm in the hall;
+    glance_up 0..1 = he looks up at the speaker."""
+    wx, wy, ww, wh = JW
+    # the door around the window, from the dark room
+    g = cairo.LinearGradient(0, 0, W, 0)
+    g.add_color_stop_rgb(0, 0.07, 0.05, 0.04); g.add_color_stop_rgb(0.5, 0.11, 0.08, 0.06); g.add_color_stop_rgb(1, 0.06, 0.045, 0.035)
+    ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#000000', 0.25)
+    for k in range(12):
+        ctx.rectangle(0, 40 + k * 170 + 30 * math.sin(k * 1.3), W, 4); ctx.fill()
+    setc(ctx, '#2A2F36'); ctx.rectangle(wx - 40, wy - 40, ww + 80, wh + 80); ctx.fill()     # steel window frame
+    setc(ctx, '#7FA0B2', 0.25); ctx.rectangle(wx - 40, wy - 40, ww + 80, 6); ctx.fill()
+    # behind the glass
+    ctx.save(); ctx.rectangle(wx, wy, ww, wh); ctx.clip()
+    _hall_close(ctx, wx - 60, wy, ww + 120, wh, t, red)
+    s = 2.35 * (1 + 0.28 * ease(lean))
+    R = 70 * s
+    hx = 540 + sway * 10 * math.sin(t * 0.9)
+    hy = 760 + 30 * ease(lean) + 14 * math.sin(t * 1.7) * sway
+    tilt = -0.10 * ease(glance_up) + 0.03 * math.sin(t * 1.1) * sway
+    jk, jd = HOODIE, LOOKS['jayden']['jacket_dark']
+    setc(ctx, jd); ellipse(ctx, hx, hy + R * 1.05, R * 1.15, R * 0.5); ctx.fill()            # hood bunched behind
+    ctx.move_to(hx - R * 0.55, hy + R * 0.95)                                                # shoulders: one smooth shape
+    ctx.curve_to(hx - R * 1.4, hy + R * 1.0, hx - R * 2.2, hy + R * 1.3, hx - R * 2.5, hy + R * 2.2)
+    ctx.line_to(hx - R * 2.6, hy + R * 8); ctx.line_to(hx + R * 2.6, hy + R * 8); ctx.line_to(hx + R * 2.5, hy + R * 2.2)
+    ctx.curve_to(hx + R * 2.2, hy + R * 1.3, hx + R * 1.4, hy + R * 1.0, hx + R * 0.55, hy + R * 0.95)
+    ctx.close_path(); setc(ctx, jk); ctx.fill()
+    g2 = cairo.LinearGradient(hx - R * 2.5, 0, hx + R * 2.5, 0)                              # soft side shading
+    g2.add_color_stop_rgba(0, 0, 0, 0, 0.35); g2.add_color_stop_rgba(0.3, 0, 0, 0, 0.0)
+    g2.add_color_stop_rgba(0.7, 0, 0, 0, 0.0); g2.add_color_stop_rgba(1, 0, 0, 0, 0.35)
+    ctx.rectangle(hx - R * 2.6, hy + R * 0.9, R * 5.2, R * 8); ctx.set_source(g2); ctx.fill()
+    setc(ctx, jd); ctx.set_line_width(R * 0.22)                                              # hood rim around the neck
+    ctx.save(); ctx.translate(hx, hy + R * 1.1); ctx.scale(1, 0.38); ctx.arc(0, 0, R * 0.85, 0.05 * math.pi, 0.95 * math.pi); ctx.restore(); ctx.stroke()
+    setc(ctx, _darken(LOOKS['jayden']['skin'], 0.82)); ctx.rectangle(hx - R * 0.3, hy + R * 0.6, R * 0.6, R * 0.55); ctx.fill()  # neck
+    setc(ctx, '#E9EEF2', 0.8); ctx.set_line_width(R * 0.06)                                 # drawstrings
+    ctx.move_to(hx - R * 0.35, hy + R * 1.45); ctx.line_to(hx - R * 0.42, hy + R * 2.8); ctx.stroke()
+    ctx.move_to(hx + R * 0.35, hy + R * 1.45); ctx.line_to(hx + R * 0.42, hy + R * 2.8); ctx.stroke()
+    pose = default_pose()
+    lk = (look[0], look[1] - 0.9 * ease(glance_up))
+    pose.update(tilt=tilt, brow=0.9 * cry + 0.3 * ease(glance_up), mouth=talk_at(t, talk > 0) * talk,
+                look=lk, blink=blink_at(t, 2, 3.1))
+    draw_head(ctx, hx, hy, s, LOOKS['jayden'], pose, 0)
+    if cry > 0:                                                    # red-rimmed eyes, tear streaks, a drop sliding
+        ctx.save(); ctx.translate(hx, hy); ctx.rotate(tilt)
+        er = R * 0.2
+        for side in (-1, 1):
+            ex, ey = side * R * 0.36, -R * 0.02
+            setc(ctx, '#C9605A', 0.45 * cry); ctx.set_line_width(R * 0.035)
+            ctx.arc(ex, ey + er * 0.15, er * 1.08, 0.15 * math.pi, 0.85 * math.pi); ctx.stroke(); ctx.new_path()
+            setc(ctx, '#DFF1FA', 0.75 * cry)                       # wet glint on the lower lid
+            ellipse(ctx, ex + side * er * 0.25, ey + er * 0.95, er * 0.45, er * 0.12); ctx.fill()
+            setc(ctx, '#D7EDF8', 0.45 * cry); ctx.set_line_width(R * 0.04); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.move_to(ex + side * er * 0.3, ey + er * 1.05)
+            ctx.curve_to(ex + side * er * 0.4, ey + R * 0.3, ex + side * er * 0.2, ey + R * 0.45, ex + side * er * 0.5, ey + R * 0.62)
+            ctx.stroke()
+            ph = ((t * 0.45 + (0.5 if side > 0 else 0)) % 1)
+            setc(ctx, '#F2FAFF', 0.9 * cry * (1 - ph))
+            ellipse(ctx, ex + side * er * (0.3 + 0.2 * ph), ey + er * 1.05 + ph * R * 0.55, R * 0.04, R * 0.06); ctx.fill()
+        ctx.restore()
+    _scratched_arm(ctx, t, arm)
+    # cold hallway light on him, rim from above
+    setc(ctx, '#1C3442', 0.30); ctx.rectangle(wx, wy, ww, wh); ctx.fill()
+    glow(ctx, hx, hy - R * 1.3, R * 1.6, '#CFEAF5', 0.22)
+    if red > 0:
+        pulse = 0.6 + 0.4 * math.sin(t * 2 * math.pi * 1.2)
+        setc(ctx, '#FF2020', 0.16 * red * pulse); ctx.rectangle(wx, wy, ww, wh); ctx.fill()
+    # the glass: wire mesh, reflection, your breath
+    setc(ctx, '#000000', 0.38); ctx.set_line_width(4)
+    for k in range(1, 12):
+        ctx.move_to(wx, wy + k * wh / 12); ctx.line_to(wx + ww, wy + k * wh / 12); ctx.stroke()
+    for k in range(1, 4):
+        ctx.move_to(wx + k * ww / 4, wy); ctx.line_to(wx + k * ww / 4, wy + wh); ctx.stroke()
+    gg = cairo.LinearGradient(wx, wy, wx + ww, wy + wh)
+    gg.add_color_stop_rgba(0, 1, 1, 1, 0.10); gg.add_color_stop_rgba(0.4, 1, 1, 1, 0.0); gg.add_color_stop_rgba(0.55, 1, 1, 1, 0.07)
+    gg.add_color_stop_rgba(0.62, 1, 1, 1, 0.0)
+    ctx.rectangle(wx, wy, ww, wh); ctx.set_source(gg); ctx.fill()
+    if fog > 0:
+        pulse = 0.75 + 0.25 * math.sin(t * 2 * math.pi * 0.45)
+        glow(ctx, 540, 1250, 330, '#E8F2F8', 0.55 * fog * pulse)
+        glow(ctx, 540, 1250, 170, '#FFFFFF', 0.25 * fog * pulse)
+    ctx.restore()
+    # spill of hallway light onto the door around the window
+    glow(ctx, wx + ww / 2, wy + wh / 2, 900, '#9FC4D8', 0.08)
+
+
+def lake_memory(ctx, t, fall=0.0, laugh=1.0):
+    """last summer, your birthday at the lake: a wooden dock at sunset, balloons on the post, you laughing,
+    Jayden reaching as his phone flips into the water (fall 0..1: in the air .. splash)."""
+    hor = 900
+    vgrad(ctx, 0, 0, W, hor, '#F2A35E', '#FBD9A0')
+    glow(ctx, 760, hor - 40, 420, '#FFF1C8', 0.8)
+    setc(ctx, '#FFE7B0'); circle(ctx, 760, hor - 40, 70); ctx.fill()
+    setc(ctx, '#5E6B4A')                                            # far treeline
+    for k in range(24):
+        x = k * 50 - 20
+        ellipse(ctx, x, hor - 30 - 25 * abs(math.sin(k * 1.9)), 46, 70 + 30 * abs(math.sin(k * 2.7))); ctx.fill()
+    ctx.rectangle(0, hor - 40, W, 40); ctx.fill()
+    vgrad(ctx, 0, hor, W, H - hor, '#D98C55', '#3E5A6B')
+    for k in range(30):                                             # sun glitter on the water
+        yy = hor + 20 + k * 30
+        w_ = 160 - k * 3 + 30 * math.sin(t * 3 + k)
+        setc(ctx, '#FFE6B5', 0.35 - k * 0.01); rrect(ctx, 760 - w_ / 2 + 20 * math.sin(k * 1.3 + t), yy, w_, 6, 3); ctx.fill()
+    # the dock, from the lower left into the lake
+    setc(ctx, '#6B4A2E'); poly(ctx, [(-40, H), (520, H), (430, 1250), (130, 1250)]); ctx.fill()
+    setc(ctx, '#4E3420', 0.8); ctx.set_line_width(4)
+    for k in range(12):
+        yy = 1250 + (k ** 1.35) * 22
+        ctx.move_to(0, yy); ctx.line_to(560, yy); ctx.stroke()
+    setc(ctx, '#3E2A1A'); ctx.rectangle(120, 1250, 320, 26); ctx.fill()
+    for px_ in (130, 420):                                          # posts
+        setc(ctx, '#4E3420'); ctx.rectangle(px_ - 14, 1060, 28, 230); ctx.fill()
+    for k, (bx, by, c) in enumerate(((60, 700, '#E63946'), (150, 640, '#4CC9F0'), (230, 720, '#FFD166'))):   # balloons
+        setc(ctx, '#FFFFFF', 0.7); ctx.set_line_width(2); ctx.move_to(130, 1070)
+        ctx.curve_to(120, 950, bx + 10 * math.sin(t * 2 + k), by + 160, bx + 6 * math.sin(t * 2 + k), by + 70); ctx.stroke()
+        setc(ctx, c); ellipse(ctx, bx + 6 * math.sin(t * 2 + k), by, 52, 64); ctx.fill()
+        setc(ctx, '#FFFFFF', 0.45); ellipse(ctx, bx - 16 + 6 * math.sin(t * 2 + k), by - 22, 12, 18); ctx.fill()
+    # you (laughing) and Jayden (reaching for it) at the end of the dock
+    you = default_pose(); you.update(smile=1.0 * laugh, mouth=0.4 + 0.3 * abs(math.sin(t * 9)) * laugh, arm_f=0.4,
+                                     elbow_f=1.6, arm_b=0.1, tilt=0.08 * math.sin(t * 9) * laugh)
+    draw_character(ctx, 230, 1250, 0.95, 'you', you, facing=1)
+    jay = default_pose(); jay.update(arm_f=1.7, elbow_f=0.1, arm_b=1.2, elbow_b=0.4, mouth=0.7, brow=0.6, lean=0.15)
+    draw_character(ctx, 400, 1250, 0.95, 'jayden', jay, facing=1)
+    # the phone, flipping through the air into the water
+    u = clamp(fall)
+    if u < 0.75:
+        k = u / 0.75
+        px_, py_ = lerp(560, 760, k), 1010 - 260 * math.sin(k * math.pi) + 240 * k
+        ctx.save(); ctx.translate(px_, py_); ctx.rotate(k * 9)
+        setc(ctx, '#1B1E25'); rrect(ctx, -22, -40, 44, 80, 8); ctx.fill()
+        setc(ctx, '#8DB8FF', 0.9); rrect(ctx, -17, -34, 34, 68, 5); ctx.fill()
+        ctx.restore()
+    else:
+        k = (u - 0.75) / 0.25
+        for r in range(3):
+            rr = 30 + (k * 160 + r * 40)
+            setc(ctx, '#FFF4DE', 0.7 * (1 - k) * (1 - r * 0.25)); ctx.set_line_width(6)
+            ctx.save(); ctx.translate(760, 1250); ctx.scale(1, 0.3); circle(ctx, 0, 0, rr); ctx.restore(); ctx.stroke()
+        for d in range(7):                                          # droplets
+            a_ = math.pi * (0.15 + 0.7 * d / 6)
+            dx, dy = math.cos(a_) * 120 * k, -math.sin(a_) * 200 * k + 260 * k * k
+            setc(ctx, '#FFF4DE', 0.85 * (1 - k)); circle(ctx, 760 + dx, 1240 + dy, 9); ctx.fill()
