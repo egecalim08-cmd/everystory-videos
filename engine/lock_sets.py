@@ -1672,7 +1672,11 @@ def phone_thread(ctx, t, contact, items, typing_text='', typed=0.0, scroll=0.0, 
     setc(ctx, '#121214'); ctx.rectangle(px + 20, py + 60, pw - 40, 210); ctx.fill()
     text_c(ctx, clock, px + 110, py + 70, 30, '#FFFFFF', True, 0.9)
     setc(ctx, '#6E6E73'); circle(ctx, px + pw / 2, py + 150, 46); ctx.fill()
-    text_c(ctx, contact[0].upper(), px + pw / 2, py + 165, 40, '#FFFFFF', True)
+    if contact[0].isalpha():
+        text_c(ctx, contact[0].upper(), px + pw / 2, py + 165, 40, '#FFFFFF', True)
+    else:                                                    # unknown number: generic person glyph
+        setc(ctx, '#FFFFFF', 0.9); circle(ctx, px + pw / 2, py + 140, 13); ctx.fill()
+        ctx.save(); ctx.translate(px + pw / 2, py + 176); ctx.scale(1.0, 0.6); circle(ctx, 0, 0, 24); ctx.restore(); ctx.fill()
     text_c(ctx, contact, px + pw / 2, py + 240, 30, '#FFFFFF', False)
     setc(ctx, '#0A84FF'); ctx.set_line_width(7); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     ctx.move_to(px + 75, py + 130); ctx.line_to(px + 52, py + 153); ctx.line_to(px + 75, py + 176); ctx.stroke()
