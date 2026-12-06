@@ -99,6 +99,28 @@ def _silhouette_woman(ctx, cx, cy, s, a, tilt=0.0):
     ctx.restore()
 
 
+def _silhouette_police(ctx, cx, cy, s, a, tilt=0.0):
+    """Part 6: a police officer backlit in the hallway: peaked cap, broad shoulders, a radio on the shoulder,
+    a badge catching the light (no weapon shown)"""
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s)
+    setc(ctx, '#0B1014', a)
+    rrect(ctx, -135, 100, 270, 580, 70); ctx.fill()                                   # broad shoulders / torso
+    ctx.rectangle(-28, 50, 56, 70); ctx.fill()                                        # neck
+    ctx.save(); ctx.rotate(tilt)
+    ellipse(ctx, 0, -4, 54, 64); ctx.fill()                                           # head
+    ellipse(ctx, 0, -52, 70, 30); ctx.fill()                                          # cap crown
+    rrect(ctx, -74, -40, 148, 18, 8); ctx.fill()                                      # cap band
+    ellipse(ctx, 0, -20, 66, 14); ctx.fill()                                          # brim
+    setc(ctx, '#D8C68A', 0.55 * a); ellipse(ctx, 0, -52, 10, 8); ctx.fill()           # cap badge glint
+    ctx.restore()
+    setc(ctx, '#0B1014', a); rrect(ctx, 70, 130, 34, 60, 8); ctx.fill()               # shoulder radio
+    setc(ctx, '#7FB2FF', 0.7 * a); circle(ctx, 87, 142, 5); ctx.fill()                # its little LED
+    setc(ctx, '#D8C68A', 0.5 * a); poly(ctx, [(-70, 230), (-50, 220), (-30, 230), (-36, 262), (-64, 262)]); ctx.fill()   # badge
+    setc(ctx, '#BFD3E0', 0.25 * a); ctx.set_line_width(6)                             # cold rim light
+    ctx.move_to(-135, 420); ctx.line_to(-135, 170); ctx.curve_to(-135, 120, -110, 100, -60, 100); ctx.stroke()
+    ctx.restore()
+
+
 def _palm(ctx, x, y, s, a):
     """a hand pressed flat on the glass from the hallway side (dark, with a halo of breath/fog)"""
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
@@ -176,6 +198,8 @@ def door_unit(ctx, t, x=0, y=0, s=1.0, dark=0.0, red=0.0, sil=0.0, sil_x=0.0, si
         sc = sil_s * (1.0 + 0.6 * ease(lean))
         if sil_kind == 'woman':
             _silhouette_woman(ctx, wx + ww / 2 + sil_x, wy + 190 + 60 * ease(lean), sc, 0.94 * sil, tilt)
+        elif sil_kind == 'police':
+            _silhouette_police(ctx, wx + ww / 2 + sil_x, wy + 190 + 60 * ease(lean), sc, 0.94 * sil, tilt)
         else:
             _silhouette(ctx, wx + ww / 2 + sil_x, wy + 190 + 60 * ease(lean), sc, 0.94 * sil, hoodie, tilt)
     if palm > 0:
@@ -548,7 +572,7 @@ def _hand_on_turn(ctx, s=1.0, skin=YOU_SKIN, sleeve=YOU_SLEEVE, dark=1.0, cuff='
     ctx.restore()
 
 
-def deadbolt_close(ctx, t, turn=1.0, hand=0.0, tremble=0.0, dark=1.0, gap_light=1.0, red=0.0, tone=None, who='you'):
+def deadbolt_close(ctx, t, turn=1.0, hand=0.0, tremble=0.0, dark=1.0, gap_light=1.0, red=0.0, tone=None, who='you', lever=0.0):
     """extreme close on the inside of the door: the deadbolt's thumb-turn (turn 0 horizontal/unlocked .. 1 vertical/
     locked) above the lever. hand 0..1 = your hand comes in from the lower right and grips the thumb-turn (it turns
     with it); tremble = small shake; the latch edge on the right shows a sliver of hallway light."""
@@ -588,16 +612,20 @@ def deadbolt_close(ctx, t, turn=1.0, hand=0.0, tremble=0.0, dark=1.0, gap_light=
     lx, ly = 600, 1290
     setc(ctx, '#000000', 0.35); circle(ctx, lx + 14, ly + 18, 120); ctx.fill()
     circle(ctx, lx, ly, 120); ctx.set_source(rg); ctx.fill()
+    ctx.save(); ctx.translate(lx, ly); ctx.rotate(-0.38 * ease(lever)); ctx.translate(-lx, -ly)   # Part 6: lever pressed down
     lg = cairo.LinearGradient(0, ly - 40, 0, ly + 40)
     lg.add_color_stop_rgb(0, 0.92, 0.94, 0.95); lg.add_color_stop_rgb(1, 0.50, 0.54, 0.58)
     setc(ctx, '#000000', 0.35); rrect(ctx, 40, ly - 22, 600, 90, 44); ctx.fill()
     rrect(ctx, 30, ly - 40, 610, 84, 42); ctx.set_source(lg); ctx.fill()
+    ctx.restore()
     # the hand
     if hand > 0:
         hx = lerp(tx + 700, tx + ox, ease_out(hand)); hy = lerp(ty + 700, ty + oy, ease_out(hand))
         ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang)
         if who == 'jayden':
             _hand_on_turn(ctx, 1.25, skin=LOOKS['jayden']['skin'], sleeve=HOODIE, dark=0.0, cuff=LOOKS['jayden']['jacket_dark'])
+        elif who == 'corner':                                      # Part 6: the corner kid's gray, too-still hand
+            _hand_on_turn(ctx, 1.32, skin='#A9A6A0', sleeve=LOOKS['corner']['jacket'], dark=0.0, cuff=LOOKS['corner']['jacket_dark'])
         else:
             _hand_on_turn(ctx, 1.25, dark=0.0)
         ctx.restore()
@@ -1739,7 +1767,7 @@ def _badge(ctx, x, y, label, a=1.0, red=0.0, pop=1.0):
 
 
 def nurse_office(ctx, t, pan=0.0, nurse_talk=0.0, point=0.0, jay=1.0, dark=0.35, badges=None, corner_dark=1.0,
-                 girl_look=(0.3, 0.1), zoom_corner=0.0):
+                 girl_look=(0.3, 0.1), zoom_corner=0.0, police=0.0, stand=0.0, walk=0.0, jay_look=(0.6, 0.0)):
     """POV sitting on the floor of the nurse's office with your back to the door. pan 0..1 slides the view right
     toward the corner. badges = {'nurse'|'jayden'|'girl'|'corner'|'you': (label, alpha, red, pop)}."""
     ctx.save()
@@ -1763,6 +1791,12 @@ def nurse_office(ctx, t, pan=0.0, nurse_talk=0.0, point=0.0, jay=1.0, dark=0.35,
         setc(ctx, '#DCE6EE'); ctx.rectangle(bx, yy, bw, bh / 16 * 0.78); ctx.fill()
         setc(ctx, '#F6FBFF', 0.9); ctx.rectangle(bx, yy + bh / 16 * 0.78, bw, bh / 16 * 0.22); ctx.fill()
     glow(ctx, bx + bw / 2, by + bh / 2, 420, '#EAF6FF', 0.18)
+    if police > 0:                                                      # Part 6: cruiser lights outside, through the slats
+        on = (t * 2.6) % 1 < 0.5
+        col = '#FF3030' if on else '#3A7BFF'
+        for k in range(16):
+            setc(ctx, col, 0.35 * police); ctx.rectangle(bx, by + k * bh / 16 + bh / 16 * 0.78, bw, bh / 16 * 0.22); ctx.fill()
+        glow(ctx, bx + bw / 2, by + bh / 2, 520, col, 0.16 * police)
     # eye chart
     setc(ctx, '#000000', 0.2); ctx.rectangle(118, 388, 190, 300); ctx.fill()
     setc(ctx, '#F7F6F0'); ctx.rectangle(110, 380, 190, 300); ctx.fill()
@@ -1797,11 +1831,14 @@ def nurse_office(ctx, t, pan=0.0, nurse_talk=0.0, point=0.0, jay=1.0, dark=0.35,
     g = cairo.RadialGradient(1230, 1150, 60, 1230, 1150, 520)
     g.add_color_stop_rgba(0, 0, 0, 0, 0.55 * corner_dark); g.add_color_stop_rgba(1, 0, 0, 0, 0.0)
     ctx.rectangle(700, 500, 1000, 1300); ctx.set_source(g); ctx.fill()
-    corner_head = _sitting_kid(ctx, 1250, 1400, 1.05, LOOKS['corner'], head_down=1.0, hood_up=True)
+    if stand <= 0:
+        corner_head = _sitting_kid(ctx, 1250, 1400, 1.05, LOOKS['corner'], head_down=1.0, hood_up=True)
+    else:
+        corner_head = _corner_standing(ctx, t, stand, walk)
     # Jayden, standing by the door on your left, close
     jhead = None
     if jay > 0:
-        pose = default_pose(); pose.update(arm_f=0.15, arm_b=0.15, brow=0.9, look=(0.6, 0.0), blink=blink_at(t, 2, 3.1))
+        pose = default_pose(); pose.update(arm_f=0.15, arm_b=0.15, brow=0.9, look=jay_look, blink=blink_at(t, 2, 3.1))
         draw_character(ctx, 70, 1780, 2.0, 'jayden', pose, facing=0)
         jhead = (70, 1780 - 390 * 2.0 - 62 * 2.0 - 160)
     ctx.restore()
@@ -1953,3 +1990,285 @@ def _sitting_kid_close(ctx, cx, fy, s, u, t):
     setc(ctx, look['skin']); ellipse(ctx, cx - 16 * s, fy - 175 * s, 22 * s, 18 * s); ctx.fill()
     ellipse(ctx, cx + 16 * s, fy - 177 * s, 22 * s, 18 * s); ctx.fill()
     # fingers dig into his sleeves: completely still
+
+
+# ================================================================ Part 6 additions
+# door_unit(sil_kind='police')       a backlit officer (peaked cap, shoulder radio) behind the wired glass
+# deadbolt_close(who='corner', lever) the corner kid's gray hand unlocks the thumb-turn; lever 0..1 = pressed down
+# nurse_office(police, stand, walk)  cruiser lights through the blinds; the corner kid stands up and walks to the door
+# door_daylight(ctx, t, open_)       the nurse's door swings open onto a sunlit hallway: police + parents backlit
+# school_front(ctx, t, ...)          outside, daylight: the school, cruisers, families; Jayden beside you; the nurse window
+# nurse_window_out(ctx, t, ...)      close on the nurse's-office window from outside: you, sitting alone, not blinking
+YOU_COPY = dict(LOOKS['you'])
+
+
+def _corner_standing(ctx, t, stand, walk):
+    """the hooded corner kid rising to his feet, then walking (side view, facing left) toward the door behind you.
+    His face stays in the hood's shadow. Returns the head point."""
+    u = ease(stand); w = clamp(walk)
+    x = lerp(1250, -260, ease(w) * 0.85 + 0.15 * w)
+    s = lerp(1.3, 2.6, ease(w))
+    fy = lerp(1400, 1930, ease(w))
+    look = dict(LOOKS['corner'])
+    if w <= 0:
+        pose = default_pose(); pose.update(arm_f=0.05, arm_b=0.05, look=(0.0, 0.2), tilt=0.06)
+        facing = 0
+    else:
+        pose = walk_pose(w * 9.0); pose.update(look=(-1.0, 0.25), tilt=0.05)
+        pose['bob'] *= 0.4
+        facing = -1
+    rise = (1 - u) * 300 * s
+    ctx.save()
+    ctx.rectangle(-600, -600, 2400, fy + 620); ctx.clip()           # hide what's still below the floor while rising
+    ctx.translate(0, rise)
+    pts = draw_character(ctx, x, fy, s, look, pose, facing=facing)
+    # the hood up over his head and its shadow over the face
+    hx, hy = x, fy - 390 * s - 60 * s + rise * 0
+    R = 70 * s
+    hy = fy - (190 + 200) * s - 62 * s
+    if isinstance(pts, dict) and pts.get('head'):
+        hx, hy = pts['head']
+    ctx.save(); ctx.translate(hx, hy)
+    setc(ctx, look['jacket_dark']); ctx.set_line_width(R * 0.22)
+    ctx.arc(-facing * R * 0.15, -R * 0.05, R * 1.02, math.pi * 0.95, math.pi * 2.05); ctx.stroke(); ctx.new_path()
+    g = cairo.LinearGradient(0, -R, 0, R)
+    g.add_color_stop_rgba(0, 0, 0, 0, 0.9); g.add_color_stop_rgba(0.6, 0, 0, 0, 0.6); g.add_color_stop_rgba(1, 0, 0, 0, 0.35)
+    ellipse(ctx, 0, 0, R * 0.95, R * 1.02); ctx.set_source(g); ctx.fill()
+    ctx.restore()
+    ctx.restore()
+    return (hx, hy + rise - R * 1.3)
+
+
+def _backlit_person(ctx, cx, fy, s, kind='adult', a=1.0, sway=0.0, hug=0.0, rim='#FFE2B0'):
+    """a figure standing in strong sunlight from behind: a dark shape with a warm rim. kind: 'police' (peaked cap,
+    broad), 'adult', 'woman' (long hair), 'kid' (smaller, hoodie). hug 0..1 leans the top toward the left."""
+    ctx.save(); ctx.translate(cx, fy); ctx.scale(s, s); ctx.rotate(-0.08 * hug + 0.01 * math.sin(sway))
+    body = '#14100E'
+    sh = {'police': 150, 'adult': 128, 'woman': 118, 'kid': 104}[kind]
+    hgt = {'police': 1780, 'adult': 1720, 'woman': 1660, 'kid': 1450}[kind]
+    setc(ctx, body, a)
+    rrect(ctx, -sh * 0.42, -hgt * 0.48, sh * 0.36, hgt * 0.48, 20); ctx.fill()        # legs
+    rrect(ctx, sh * 0.06, -hgt * 0.48, sh * 0.36, hgt * 0.48, 20); ctx.fill()
+    rrect(ctx, -sh * 0.5 - 20, -hgt * 0.84, sh + 40, hgt * 0.4, 60); ctx.fill()        # torso + shoulders
+    rrect(ctx, -sh * 0.62, -hgt * 0.80, 40, hgt * 0.34, 20); ctx.fill()                # arms
+    rrect(ctx, sh * 0.62 - 40, -hgt * 0.80, 40, hgt * 0.34, 20); ctx.fill()
+    hy = -hgt * 0.92
+    ellipse(ctx, 0, hy, 62, 72); ctx.fill()                                            # head
+    if kind == 'police':
+        ellipse(ctx, 0, hy - 54, 78, 32); ctx.fill(); rrect(ctx, -82, hy - 44, 164, 20, 8); ctx.fill()
+        ellipse(ctx, 0, hy - 22, 74, 14); ctx.fill()
+        setc(ctx, '#E8D49A', 0.6 * a); poly(ctx, [(-70, -hgt * 0.74), (-48, -hgt * 0.745), (-30, -hgt * 0.74), (-36, -hgt * 0.715), (-64, -hgt * 0.715)]); ctx.fill()
+    elif kind == 'woman':
+        ctx.move_to(-70, hy - 30); ctx.curve_to(-80, hy - 120, 80, hy - 120, 70, hy - 30)
+        ctx.curve_to(86, hy + 40, 90, hy + 100, 96, hy + 130); ctx.line_to(-96, hy + 130); ctx.curve_to(-90, hy + 100, -86, hy + 40, -70, hy - 30)
+        ctx.close_path(); ctx.fill()
+    elif kind == 'kid':
+        ellipse(ctx, 0, hy + 70, 80, 34); ctx.fill()                                   # hood at the neck
+    # warm rim light on the edges
+    setc(ctx, rim, 0.55 * a); ctx.set_line_width(7)
+    ctx.arc(0, hy, 66, math.pi * 1.05, math.pi * 1.75); ctx.stroke(); ctx.new_path()
+    ctx.move_to(-sh * 0.5 - 20, -hgt * 0.5); ctx.line_to(-sh * 0.5 - 20, -hgt * 0.78); ctx.stroke()
+    ctx.move_to(sh * 0.5 + 20, -hgt * 0.5); ctx.line_to(sh * 0.5 + 20, -hgt * 0.78); ctx.stroke()
+    ctx.restore()
+
+
+def _sun_hall(ctx, t, ox, oy, ow, oh, kid=0.0, people=1.0):
+    """inside the open doorway: the hallway with the far doors thrown open onto sunlight, officers and parents
+    backlit, dust in the beams; kid 0..1 = the corner kid's dark shape still in the doorway (fading into the light)"""
+    ctx.save(); ctx.rectangle(ox, oy, ow, oh); ctx.clip()
+    ctx.save(); ctx.translate(ox, oy); ctx.scale(ow / W, oh / H)
+    hallway(ctx, t, cam_z=0.0, flicker=0.0, backpack=0.0, gym=1.0)
+    setc(ctx, '#FFE9C4', 0.32); ctx.rectangle(0, 0, W, H); ctx.fill()               # daylight floods the hall
+    glow(ctx, HV[0], HV[1] + 80, 900, '#FFF4DC', 0.95)                             # the far doors: open, pure sunlight
+    glow(ctx, HV[0], HV[1] + 80, 420, '#FFFFFF', 0.9)
+    for k in range(5):                                                             # light shafts
+        a0 = -0.5 + k * 0.25
+        g = cairo.LinearGradient(HV[0], HV[1], HV[0] + 900 * math.sin(a0), HV[1] + 1400)
+        g.add_color_stop_rgba(0, 1, 0.96, 0.86, 0.22); g.add_color_stop_rgba(1, 1, 0.96, 0.86, 0.0)
+        poly(ctx, [(HV[0] - 20, HV[1]), (HV[0] + 20, HV[1]), (HV[0] + 1100 * math.sin(a0) + 160, HV[1] + 1500),
+                   (HV[0] + 1100 * math.sin(a0) - 160, HV[1] + 1500)]); ctx.set_source(g); ctx.fill()
+    if people > 0:
+        for (x, f, s_, kind, hug) in ((300, 1500, 0.42, 'woman', 1.0), (370, 1500, 0.30, 'kid', 0.0),
+                                      (760, 1560, 0.48, 'police', 0.0), (610, 1240, 0.24, 'police', 0.0),
+                                      (470, 1230, 0.22, 'adult', 0.0), (880, 1290, 0.26, 'adult', 0.5)):
+            _backlit_person(ctx, x, f, s_, kind, people, t * 1.5 + x, hug)
+    for k in range(40):                                                            # dust motes
+        px_ = (k * 137.5 + t * (12 + k % 5)) % W; py_ = (k * 271.3 + t * (6 + k % 3) * (1 if k % 2 else -1)) % H
+        setc(ctx, '#FFF4DC', 0.25 + 0.2 * math.sin(t * 2 + k)); circle(ctx, px_, py_, 3 + k % 3); ctx.fill()
+    ctx.restore()
+    if kid > 0:                                                                    # the corner kid, a shape in the door
+        _backlit_person(ctx, ox + ow * 0.5, oy + oh + 40, 0.92, 'kid', kid, t, 0.0, rim='#FFFFFF')
+    ctx.restore()
+
+
+def door_daylight(ctx, t, open_=0.0, kid=1.0, people=1.0):
+    """the nurse's-office door from inside (as nurse_door_in) swinging open, hinge left, onto a sunlit hallway;
+    the room behind you lifts out of the dark as the light pours in."""
+    u = ease(open_)
+    vgrad(ctx, -300, -600, W + 600, 2312, '#C9D6C8', '#AFBFB0')
+    vgrad(ctx, -300, 1712, W + 600, H + 600 - 1712, '#9AA39A', '#727B73')
+    setc(ctx, '#7E8E80'); ctx.rectangle(-300, 1698, W + 600, 14); ctx.fill()
+    setc(ctx, '#F2EEE4'); ctx.rectangle(860, 560, 160, 230); ctx.fill()
+    setc(ctx, '#2A6F9E'); ctx.rectangle(860, 560, 160, 50); ctx.fill()
+    text_c(ctx, 'WASH', 940, 596, 30, '#FFFFFF')
+    setc(ctx, '#050A16', 0.8 * 0.45 * (1 - 0.8 * u)); ctx.rectangle(-300, -600, W + 600, H + 1200); ctx.fill()
+    ox, oy, ow, oh = 230, 302, DOOR_W - 60, DOOR_H - 30
+    setc(ctx, '#4E5862'); ctx.rectangle(200, 272, DOOR_W, DOOR_H); ctx.fill()
+    _sun_hall(ctx, t, ox, oy, ow, oh, kid=kid, people=people)
+    c = math.cos(u * math.pi * 0.47)
+    ctx.save(); ctx.translate(200, 272); ctx.scale(max(c, 0.02), 1.0 - 0.06 * u)
+    door_unit(ctx, t, 0, 0, 1.0, dark=0.45 * (1 - u), turn=0.0, tone=NURSE_TONE)
+    setc(ctx, '#000000', 0.45 * u); ctx.rectangle(0, 0, DOOR_W, DOOR_H); ctx.fill()
+    ctx.restore()
+    g = cairo.LinearGradient(0, 1712, 0, H)                                        # sunlight across the floor
+    g.add_color_stop_rgba(0, 1.0, 0.94, 0.80, 0.25 + 0.45 * u); g.add_color_stop_rgba(1, 1.0, 0.94, 0.80, 0.0)
+    poly(ctx, [(230, 1712), (850, 1712), (1080 + 400 * u, H), (-400 * u, H)]); ctx.set_source(g); ctx.fill()
+    glow(ctx, 540, 1000, 900, '#FFF1D6', 0.25 * u)
+
+
+def _sky(ctx, y0, y1):
+    vgrad(ctx, -400, y0, W + 800, y1 - y0, '#8DB8DE', '#DCE9F2')
+    for (cx, cy, r) in ((150, y0 + 200, 120), (300, y0 + 170, 150), (820, y0 + 300, 130), (960, y0 + 270, 100)):
+        setc(ctx, '#FFFFFF', 0.75); ellipse(ctx, cx, cy, r * 1.6, r * 0.6); ctx.fill()
+
+
+NW = (640, 1040, 300, 330)          # school_front: the nurse's-office window on the facade (x, y, w, h)
+
+
+def school_front(ctx, t, jay=1.0, walk=0.0, people=1.0, lights=1.0, window_lit=1.0, copy=0.0):
+    """outside, a bright cold morning: the single-storey brick school, a row of windows (one is the nurse's office, a red-cross sticker in the corner), cruisers with lights, families
+    hugging on the lot; jay = Jayden walking right beside you (close, right side of frame); copy = a tiny seated shape
+    behind the nurse window."""
+    _sky(ctx, -600, 900)
+    setc(ctx, '#3F5A3A'); ctx.rectangle(-400, 820, W + 800, 140); ctx.fill()            # trees behind
+    for k in range(9):
+        setc(ctx, '#355032'); circle(ctx, k * 150 - 40, 830 + 20 * math.sin(k), 110); ctx.fill()
+    vgrad(ctx, -400, 880, W + 800, 640, '#9A5A44', '#7E4636')                           # brick facade
+    setc(ctx, '#5E3428', 0.45)
+    for k in range(22):
+        yy = 900 + k * 28; ctx.rectangle(-400, yy, W + 800, 3); ctx.fill()
+    setc(ctx, '#D9D4C8'); ctx.rectangle(-400, 870, W + 800, 30); ctx.fill()             # roof cap
+    for k in range(-1, 5):                                                             # windows
+        x = 40 + k * 300
+        wx, wy, ww, wh = (x, 1040, 220, 330) if k != 2 else NW
+        setc(ctx, '#E4E0D6'); ctx.rectangle(wx - 14, wy - 14, ww + 28, wh + 28); ctx.fill()
+        vgrad(ctx, wx, wy, ww, wh, '#4C5E6C', '#2C3A46')
+        if k == 2:
+            setc(ctx, '#B9C9BC', 0.55 * window_lit); ctx.rectangle(wx, wy, ww, wh); ctx.fill()   # dim pale-green room
+            for j in range(5):                                                                    # blinds pulled up
+                setc(ctx, '#DCE6EE', 0.9); ctx.rectangle(wx, wy + j * 14, ww, 10); ctx.fill()
+            if copy > 0:                                                                          # someone sitting there
+                setc(ctx, '#7A2424', copy); rrect(ctx, wx + ww * 0.62, wy + wh * 0.55, 70, 120, 26); ctx.fill()
+                setc(ctx, YOU_SKIN, copy); circle(ctx, wx + ww * 0.62 + 35, wy + wh * 0.5, 26); ctx.fill()
+                setc(ctx, LOOKS['you']['hair'], copy); ctx.arc(wx + ww * 0.62 + 35, wy + wh * 0.5 - 4, 27, math.pi, 2 * math.pi); ctx.fill()
+            setc(ctx, '#FFFFFF'); circle(ctx, wx + ww - 34, wy + wh - 34, 22); ctx.fill()         # red-cross sticker
+            setc(ctx, '#C8302C'); ctx.rectangle(wx + ww - 40, wy + wh - 48, 12, 28); ctx.fill(); ctx.rectangle(wx + ww - 48, wy + wh - 40, 28, 12); ctx.fill()
+        g = cairo.LinearGradient(wx, wy, wx + ww, wy + wh)                              # sky reflection on the glass
+        g.add_color_stop_rgba(0, 1, 1, 1, 0.28); g.add_color_stop_rgba(0.5, 1, 1, 1, 0.04); g.add_color_stop_rgba(1, 1, 1, 1, 0.12)
+        ctx.rectangle(wx, wy, ww, wh); ctx.set_source(g); ctx.fill()
+        setc(ctx, '#E4E0D6'); ctx.rectangle(wx + ww / 2 - 4, wy, 8, wh); ctx.fill()
+    vgrad(ctx, -400, 1500, W + 800, H - 1500 + 400, '#5E6266', '#3E4246')               # parking lot
+    setc(ctx, '#E8E6DA', 0.6)
+    for k in range(-2, 9):
+        poly(ctx, [(k * 170, 1540), (k * 170 + 8, 1540), (k * 260 - 300 + 12, H + 100), (k * 260 - 300, H + 100)]); ctx.fill()
+    on = (t * 3) % 1 < 0.5
+    for (cx, flip) in ((150, False), (930, True)):                                      # cruisers
+        setc(ctx, '#15181F'); rrect(ctx, cx - 190, 1460, 380, 130, 28); ctx.fill()
+        setc(ctx, '#E4E6EA'); rrect(ctx, cx - 120, 1405, 240, 80, 24); ctx.fill()
+        setc(ctx, '#1E2A3A'); rrect(ctx, cx - 100, 1418, 200, 40, 10); ctx.fill()
+        setc(ctx, '#0E1014'); circle(ctx, cx - 110, 1592, 36); ctx.fill(); circle(ctx, cx + 110, 1592, 36); ctx.fill()
+        a = on != flip
+        setc(ctx, '#FF2A2A' if a else '#5A1010'); rrect(ctx, cx - 64, 1386, 60, 22, 6); ctx.fill()
+        setc(ctx, '#2A6BFF' if not a else '#0F2A66'); rrect(ctx, cx + 4, 1386, 60, 22, 6); ctx.fill()
+        glow(ctx, cx - 32 if a else cx + 32, 1396, 320, '#FF2A2A' if a else '#2A6BFF', 0.4 * lights)
+    if people > 0:                                                                      # families on the lot
+        pals = [('#3E5C76', '#E2B48E', '#5A3A22', 'short'), ('#7A4B8C', '#F1C9A5', '#C79A4B', 'long'),
+                ('#6B6F78', '#8D5A3B', '#151010', 'short'), ('#B08A62', '#C68A5E', '#3A271C', 'long')]
+        for i, (x, s_) in enumerate(((330, 0.55), (420, 0.42), (700, 0.5), (780, 0.4), (560, 0.36))):
+            jk, sk, hr, hs = pals[i % 4]
+            lk = dict(skin=sk, hair=hr, hairstyle=hs, jacket=jk, jacket_dark=_darken(jk, 0.8), pants='#2A2F3D',
+                      shoes='#222222', pack=None, hood=False)
+            p = default_pose(); p.update(arm_f=1.2 if i in (0, 2) else 0.3, elbow_f=0.9 if i in (0, 2) else 0.2,
+                                         look=(1 if i % 2 == 0 else -1, 0.1), blink=blink_at(t, i), tilt=0.1 * (i % 2))
+            draw_character(ctx, x + 6 * math.sin(t * 0.7 + i), 1640 + (i % 3) * 10, s_, lk, p, facing=1 if i % 2 == 0 else -1)
+    glow(ctx, 900, 200, 900, '#FFF6E2', 0.25)                                         # sun, upper right
+    if jay > 0:                                                                         # Jayden right beside you
+        ph = walk * 7.0
+        p = walk_pose(ph); p.update(look=(-1.0, 0.05), brow=0.5, mouth=0.0, blink=blink_at(t, 2, 3.4))
+        p['arm_b'] = 0.1
+        draw_character(ctx, 860, 2420 + 10 * math.sin(ph * 2), 2.7, 'jayden', p, facing=-1)
+
+
+def nurse_window_out(ctx, t, glare=0.0, smile=0.0, palm=0.0, push=0.0):
+    """close on the nurse's-office window from outside: brick around the frame, the sky reflected in the glass;
+    inside, sitting alone on the cot by the window, YOU (your red hoodie, your face), perfectly still, eyes wide open,
+    never blinking. glare 0..1 = the sky's reflection hides the face; smile 0..1 = the corners of the mouth lift;
+    palm 0..1 = it raises a hand flat against the glass."""
+    vgrad(ctx, 0, 0, W, H, '#9A5A44', '#7E4636')
+    setc(ctx, '#5E3428', 0.45)
+    for k in range(80):
+        yy = k * 28; ctx.rectangle(0, yy, W, 3); ctx.fill()
+        off = 0 if k % 2 else 60
+        for j in range(10):
+            ctx.rectangle(off + j * 120, yy, 3, 28); ctx.fill()
+    fx, fy, fw, fh = 110, 330, 860, 1300
+    setc(ctx, '#000000', 0.25); ctx.rectangle(fx - 30, fy - 20, fw + 80, fh + 70); ctx.fill()
+    setc(ctx, '#E4E0D6'); ctx.rectangle(fx - 40, fy - 40, fw + 80, fh + 80); ctx.fill()
+    setc(ctx, '#CFCAC0'); ctx.rectangle(fx - 60, fy + fh + 30, fw + 120, 40); ctx.fill()  # sill
+    ctx.save(); ctx.rectangle(fx, fy, fw, fh); ctx.clip()
+    # the room inside: dim, pale green, the blinds pulled up, the cot
+    vgrad(ctx, fx, fy, fw, fh, '#8C9C90', '#5E6C62')
+    setc(ctx, '#DCE6EE', 0.8)
+    for j in range(6):
+        ctx.rectangle(fx, fy + j * 22, fw, 15); ctx.fill()
+    setc(ctx, '#3E5A6E'); rrect(ctx, fx - 60, fy + 1040, fw + 120, 90, 20); ctx.fill()    # cot
+    setc(ctx, '#E9E4D8'); rrect(ctx, fx - 40, fy + 1024, fw + 80, 36, 12); ctx.fill()
+    # you, sitting on the cot facing the window
+    s = 2.55 * (1 + 0.06 * push)
+    R = 70 * s
+    hx, hy = 540, 780
+    lk = dict(LOOKS['you'])
+    setc(ctx, lk['jacket']); rrect(ctx, hx - R * 1.55, hy + R * 0.9, R * 3.1, R * 5, R * 0.9); ctx.fill()   # hoodie
+    setc(ctx, lk['jacket_dark']); ellipse(ctx, hx, hy + R * 1.0, R * 1.0, R * 0.42); ctx.fill()              # hood at the neck
+    setc(ctx, '#000000', 0.25); ctx.rectangle(hx - 3, hy + R * 1.4, 6, R * 3); ctx.fill()
+    setc(ctx, '#E9EEF2', 0.7); ctx.set_line_width(R * 0.05)
+    ctx.move_to(hx - R * 0.3, hy + R * 1.3); ctx.line_to(hx - R * 0.34, hy + R * 2.4); ctx.stroke()
+    ctx.move_to(hx + R * 0.3, hy + R * 1.3); ctx.line_to(hx + R * 0.34, hy + R * 2.4); ctx.stroke()
+    setc(ctx, _darken(lk['skin'], 0.82)); ctx.rectangle(hx - R * 0.3, hy + R * 0.6, R * 0.6, R * 0.5); ctx.fill()
+    pose = default_pose(); pose.update(look=(0.0, 0.0), blink=0.0, brow=0.0, mouth=0.0)
+    draw_head(ctx, hx, hy, s, lk, pose, 0)
+    ctx.save(); ctx.translate(hx, hy)                                              # the stare: wide, pinpoint pupils
+    for side in (-1, 1):
+        ex, ey, er = side * R * 0.36, -R * 0.02, R * 0.2
+        setc(ctx, '#F4F2EC'); ellipse(ctx, ex, ey, er * 1.12, er * 1.18); ctx.fill()
+        setc(ctx, '#0E0B09'); circle(ctx, ex, ey, er * 0.17); ctx.fill()
+        glow(ctx, ex, ey, er * 2.2, '#FFFFFF', 0.08)
+    sm = ease(smile)                                                               # a flat mouth that slowly curves up
+    setc(ctx, '#5A2E22'); ctx.set_line_width(R * 0.06); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.move_to(-R * 0.28 - R * 0.06 * sm, R * 0.5 - R * 0.10 * sm)
+    ctx.curve_to(-R * 0.1, R * 0.5 + R * 0.10 * sm, R * 0.1, R * 0.5 + R * 0.10 * sm, R * 0.28 + R * 0.06 * sm, R * 0.5 - R * 0.10 * sm)
+    ctx.stroke()
+    ctx.restore()
+    if palm > 0:                                                                   # its hand flat on the glass
+        pa = ease(palm)
+        px_, py_ = hx + R * 1.9, lerp(hy + R * 4.5, hy + R * 0.6, pa)
+        setc(ctx, lk['jacket']); thick_line(ctx, (hx + R * 1.2, hy + R * 2.2), (px_, py_ + R * 1.2), R * 0.55, hexc(lk['jacket']))
+        ctx.save(); ctx.translate(px_, py_); ctx.scale(1.5, 1.5)
+        setc(ctx, lk['skin']); rrect(ctx, -50, -30, 100, 115, 38); ctx.fill()
+        for (fxx, fl, ang) in ((-40, 92, -0.28), (-14, 118, -0.09), (14, 122, 0.08), (40, 98, 0.27)):
+            ctx.save(); ctx.translate(fxx, -18); ctx.rotate(ang); rrect(ctx, -12, -fl, 24, fl + 6, 12); ctx.fill(); ctx.restore()
+        ctx.save(); ctx.translate(-46, 30); ctx.rotate(-1.0); rrect(ctx, -13, -78, 26, 84, 13); ctx.fill(); ctx.restore()
+        setc(ctx, '#FFFFFF', 0.18); rrect(ctx, -50, -30, 100, 115, 38); ctx.fill()
+        ctx.restore()
+    setc(ctx, '#1E2A26', 0.28); ctx.rectangle(fx, fy, fw, fh); ctx.fill()          # the room is dim
+    # glass: sky + clouds reflected, strong where glare is high
+    g = cairo.LinearGradient(fx, fy, fx + fw, fy + fh)
+    ga = 0.18 + 0.7 * glare
+    g.add_color_stop_rgba(0, 0.86, 0.92, 0.97, ga); g.add_color_stop_rgba(0.45, 0.86, 0.92, 0.97, ga * 0.35)
+    g.add_color_stop_rgba(0.6, 0.86, 0.92, 0.97, ga * 0.8); g.add_color_stop_rgba(1, 0.86, 0.92, 0.97, ga * 0.25)
+    ctx.rectangle(fx, fy, fw, fh); ctx.set_source(g); ctx.fill()
+    for (cx, cy, r) in ((300 + 10 * math.sin(t * 0.2), 520, 160), (780, 760, 120)):
+        setc(ctx, '#FFFFFF', 0.12 + 0.3 * glare); ellipse(ctx, cx, cy, r * 1.7, r * 0.55); ctx.fill()
+    ctx.restore()
+    setc(ctx, '#FFFFFF'); circle(ctx, fx + fw - 70, fy + fh - 70, 44); ctx.fill()        # red-cross sticker
+    setc(ctx, '#C8302C'); ctx.rectangle(fx + fw - 82, fy + fh - 98, 24, 56); ctx.fill(); ctx.rectangle(fx + fw - 98, fy + fh - 82, 56, 24); ctx.fill()
