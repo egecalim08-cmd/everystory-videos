@@ -896,7 +896,7 @@ def draw_guard_floor(ctx, x, fy, s, lift=0.0, t=0.0, sob=0.0, look=(0.0, 0.0), b
 # end door (between cars), seen flat on from inside the car
 ED_X0, ED_X1, ED_Y0, ED_Y1 = 300, 780, 430, 1720
 
-def end_door(ctx, t, k=0.0, behind=None, flicker=0.0):
+def end_door(ctx, t, k=0.0, behind=None, flicker=0.0, label='NEXT CAR'):
     """the end door to the next car. k 0..1 slides the single leaf left into the wall; behind(ctx, t) = the next car."""
     lv = light_level(t, flicker)
     if behind:
@@ -910,7 +910,7 @@ def end_door(ctx, t, k=0.0, behind=None, flicker=0.0):
     vgrad(ctx, -400, -400, W + 800, 520, '#C9CFC6', '#B9C0B8')
     setc(ctx, '#FFFFF2' if lv > 0.5 else '#6A6E68'); rrect(ctx, -400, 40, W + 800, 30, 10); ctx.fill()
     setc(ctx, '#15171A'); rrect(ctx, 250, 200, 580, 150, 14); ctx.fill()                                  # dead sign
-    led_text(ctx, 'NEXT CAR', 270, 215, 540, 120, AMBER, t=t)
+    led_text(ctx, label, 270, 215, 540, 120, AMBER, t=t)
     for x in (60, 1020):
         draw_pole(ctx, x, -400, H + 400, 34)
     setc(ctx, '#7D868B'); ctx.set_line_width(24); ctx.rectangle(ED_X0 - 12, ED_Y0 - 12, ED_X1 - ED_X0 + 24, ED_Y1 - ED_Y0 + 12); ctx.stroke()
@@ -977,3 +977,244 @@ def wrist_grab(ctx, t, k=1.0, squeeze=0.0):
         setc(ctx, _darken(g['skin'], 0.8), 0.6); ctx.set_line_width(3)
         ctx.move_to(sx + nx * ln * 0.55 - ux * 14, sy + ny * ln * 0.55 - uy * 14); ctx.line_to(sx + nx * ln * 0.55 + ux * 14, sy + ny * ln * 0.55 + uy * 14); ctx.stroke()
     thick_line(ctx, (px - ux * 100, py - uy * 100), (px - ux * 180 + nx * 70, py - uy * 180 + ny * 70), 54, _darken(g['skin'], 0.95))
+
+# ---------------------------------------------------------------- Part 5 (finale): the front of the train
+def guard_standing(ctx, x, fy, s, pose=None, tears=0.4, red=0.6, t=0.0):
+    """the night guard standing, front view, full figure (cap, badge, radio). Returns the head centre."""
+    p = default_pose(); p.update(look=(0.0, 0.0), brow=0.6)
+    if pose:
+        p.update(pose)
+    pts = draw_character(ctx, x, fy, s, 'guard', p, facing=0)
+    top_y = fy - 390 * s + p['bob'] * s
+    _uniform_details(ctx, x, top_y, s)
+    hx, hy = pts['head']
+    R = 70 * s
+    if tears > 0 or red > 0:
+        guard_eyes(ctx, hx, hy, R, red, tears, t)
+    guard_cap(ctx, hx, hy, R)
+    return hx, hy
+
+def guard_back(ctx, x, fy, s, phase=0.0, walk=1.0):
+    """the guard seen from behind, walking away from us (toward the front of the train)."""
+    lk = LOOKS['guard']
+    tw = 128 * s
+    sw = math.sin(phase) * walk
+    bob = -abs(math.cos(phase)) * 6 * s * walk
+    hip_y = fy - 190 * s + bob
+    top_y = hip_y - 200 * s
+    for side in (-1, 1):                                             # legs: the stepping one lifts its heel
+        hx = x + side * tw * 0.22
+        lift = max(0.0, side * sw) * 22 * s
+        thick_line(ctx, (hx, hip_y), (hx, fy - 10 * s - lift), 40 * s, lk['pants'])
+        setc(ctx, lk['shoes']); ellipse(ctx, hx, fy - 4 * s - lift, 22 * s, 11 * s); ctx.fill()
+    for side in (-1, 1):                                             # arms swinging (seen from behind)
+        sh = (x + side * tw * 0.48, top_y + 30 * s)
+        hand = (sh[0] + side * 8 * s, sh[1] + 170 * s - abs(sw) * 10 * s)
+        thick_line(ctx, sh, (hand[0], hand[1] - 20 * s * side * sw), 34 * s, lk['jacket_dark'])
+        setc(ctx, _darken(lk['skin'], 0.85)); circle(ctx, hand[0], hand[1] - 20 * s * side * sw, 16 * s); ctx.fill()
+    setc(ctx, lk['jacket']); rrect(ctx, x - tw / 2, top_y, tw, 210 * s, 40 * s); ctx.fill()
+    setc(ctx, lk['jacket_dark']); ctx.rectangle(x - tw / 2, hip_y - 22 * s, tw, 16 * s); ctx.fill()      # belt
+    setc(ctx, '#0E1014'); rrect(ctx, x - tw * 0.5, top_y + 10 * s, 26 * s, 40 * s, 5 * s); ctx.fill()  # radio on the shoulder
+    for side in (-1, 1):
+        setc(ctx, '#151C2B'); rrect(ctx, x + side * tw * 0.34 - 18 * s, top_y + 2 * s, 36 * s, 14 * s, 4 * s); ctx.fill()
+    R = 70 * s
+    hx, hy = x, top_y - 62 * s
+    setc(ctx, _darken(lk['skin'], 0.8)); ctx.rectangle(hx - R * 0.3, top_y - R * 0.35, R * 0.6, R * 0.45); ctx.fill()
+    setc(ctx, lk['skin']); ellipse(ctx, hx - R * 0.95, hy + R * 0.05, R * 0.14, R * 0.2); ctx.fill()     # ears
+    ellipse(ctx, hx + R * 0.95, hy + R * 0.05, R * 0.14, R * 0.2); ctx.fill()
+    setc(ctx, lk['hair']); ellipse(ctx, hx, hy, R * 0.92, R); ctx.fill()                               # back of the head
+    setc(ctx, '#1E2940'); ellipse(ctx, hx, hy - R * 0.62, R * 1.02, R * 0.44); ctx.fill()               # cap from behind
+    setc(ctx, '#11161F'); ctx.rectangle(hx - R * 0.98, hy - R * 0.5, R * 1.96, R * 0.14); ctx.fill()
+
+def driver_cab(ctx, t, speed=1.0, needle=0.5, seat=True, brake_glow=0.0, screen='NEXT STOP: HOME', shake=0.0):
+    """the driver's cab seen from just behind the empty seat: windshield onto the tunnel rushing at us,
+    console with the speed dial, the empty driver's seat on the left, the red emergency brake on the right."""
+    vgrad(ctx, -300, -300, W + 600, H + 600, '#15191D', '#0C0F12')
+    # windshield + the tunnel in one-point perspective
+    wx0, wy0, wx1, wy1 = 70, 230, 1010, 1060
+    vx, vy = 540, 620
+    ctx.save(); poly(ctx, [(wx0 + 40, wy0), (wx1 - 40, wy0), (wx1, wy1), (wx0, wy1)]); ctx.clip()
+    setc(ctx, '#030405'); ctx.paint()
+    glow(ctx, vx, vy + 60, 500, '#FFF2C8', 0.10)                   # headlights down the tube
+    f = 520
+    for k in range(14):                                              # tunnel ribs + lamps rushing at us
+        z = ((k * 1.0 - t * 6.0 * speed) % 14.0) + 0.6
+        sc = f / z
+        rx, ry = 2.2 * sc, 1.7 * sc
+        a = min(1.0, 2.6 / z)
+        setc(ctx, '#20262C', 0.9 * a); ctx.set_line_width(max(1.5, 0.12 * sc))
+        ellipse(ctx, vx, vy, rx, ry); ctx.stroke()
+        for side in (-1, 1):
+            lx, ly = vx + side * 1.9 * sc, vy - 0.6 * sc
+            setc(ctx, '#FFE2A0', min(1.0, a * 1.4)); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            z2 = z + 0.25 + 0.6 * speed
+            lx2, ly2 = vx + side * 1.9 * f / z2, vy - 0.6 * f / z2
+            ctx.set_line_width(max(2, 0.08 * sc)); ctx.move_to(lx, ly); ctx.line_to(lx2, ly2); ctx.stroke()
+            glow(ctx, lx, ly, 0.5 * sc, '#FFD98A', 0.25 * a)
+    for side in (-1, 1):                                             # rails converging
+        setc(ctx, '#8A8F93', 0.8); ctx.set_line_width(5)
+        ctx.move_to(vx + side * 8, vy + 24); ctx.line_to(vx + side * 520, wy1 + 40); ctx.stroke()
+    setc(ctx, '#3A3020', 0.5)
+    for k in range(10):                                              # sleepers sliding toward us
+        z = ((k * 0.7 - t * 6.0 * speed) % 7.0) + 0.5
+        y = vy + 140 * 2.0 / z * 0.6
+        hw = 0.9 * f / z * 0.5
+        if y < wy1 + 20:
+            ctx.set_line_width(max(1, 8 / z)); ctx.move_to(vx - hw, y); ctx.line_to(vx + hw, y); ctx.stroke()
+    g = cairo.LinearGradient(wx0, wy0, wx1, wy1)                     # glass sheen
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.06); g.add_color_stop_rgba(0.5, 1, 1, 1, 0.0); g.add_color_stop_rgba(0.55, 1, 1, 1, 0.05)
+    g.add_color_stop_rgba(0.6, 1, 1, 1, 0.0)
+    ctx.rectangle(0, 0, W, H); ctx.set_source(g); ctx.fill()
+    ctx.restore()
+    setc(ctx, '#2A3036'); ctx.set_line_width(36); poly(ctx, [(wx0 + 40, wy0), (wx1 - 40, wy0), (wx1, wy1), (wx0, wy1)]); ctx.stroke()
+    setc(ctx, '#2A3036'); ctx.set_line_width(26); ctx.move_to(540, wy0); ctx.line_to(540, wy1); ctx.stroke()   # centre pillar
+    # console
+    setc(ctx, '#2C3238'); poly(ctx, [(-100, 1040), (W + 100, 1040), (W + 100, 1420), (-100, 1420)]); ctx.fill()
+    setc(ctx, '#3A4148'); ctx.rectangle(-100, 1040, W + 200, 24); ctx.fill()
+    setc(ctx, '#1C2024'); ctx.rectangle(-100, 1420, W + 200, H); ctx.fill()
+    # speed dial
+    dx, dy, dr = 330, 1210, 110
+    setc(ctx, '#0B0D0F'); circle(ctx, dx, dy, dr + 12); ctx.fill()
+    setc(ctx, '#161A1E'); circle(ctx, dx, dy, dr); ctx.fill()
+    for k in range(11):
+        a = math.pi * (0.75 + 1.5 * k / 10)
+        c0, c1 = dr * 0.78, dr * 0.92
+        setc(ctx, '#FF4A3A' if k >= 8 else '#D8DDE0'); ctx.set_line_width(5 if k % 5 == 0 else 3)
+        ctx.move_to(dx + math.cos(a) * c0, dy + math.sin(a) * c0); ctx.line_to(dx + math.cos(a) * c1, dy + math.sin(a) * c1); ctx.stroke()
+    na = math.pi * (0.75 + 1.5 * min(1.05, needle)) + 0.02 * math.sin(t * 40) * needle
+    setc(ctx, '#FF5A3A'); ctx.set_line_width(7); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.move_to(dx, dy); ctx.line_to(dx + math.cos(na) * dr * 0.85, dy + math.sin(na) * dr * 0.85); ctx.stroke()
+    setc(ctx, '#D8DDE0'); circle(ctx, dx, dy, 12); ctx.fill()
+    glow(ctx, dx, dy, 200, '#FF5A3A', 0.12 * needle)
+    # small screen
+    setc(ctx, '#0B0C0E'); rrect(ctx, 470, 1110, 260, 90, 10); ctx.fill()
+    if screen:
+        led_text(ctx, screen, 478, 1118, 244, 74, AMBER, t=t)
+    # buttons
+    for k in range(5):
+        on = (int(t * 2 + k * 1.3) % 3) == 0
+        setc(ctx, ['#3AD06A', '#FFB21E', '#3A9BFF', '#3AD06A', '#FFB21E'][k], 0.9 if on else 0.35)
+        circle(ctx, 500 + k * 50, 1260, 14); ctx.fill()
+    # master controller handle (nobody's hand on it)
+    setc(ctx, '#111417'); rrect(ctx, 560, 1300, 120, 60, 12); ctx.fill()
+    thick_line(ctx, (620, 1320), (650, 1250), 22, '#2E3338'); setc(ctx, '#0E1012'); circle(ctx, 652, 1246, 22); ctx.fill()
+    # emergency brake (right)
+    bx, by = 860, 1200
+    setc(ctx, '#E8C132'); rrect(ctx, bx - 95, by - 120, 190, 240, 14); ctx.fill()
+    ctx.save(); rrect(ctx, bx - 95, by - 120, 190, 240, 14); ctx.clip()
+    setc(ctx, '#121212'); ctx.set_line_width(22)
+    for k in range(-6, 8):
+        ctx.move_to(bx - 160 + k * 46, by + 160); ctx.line_to(bx - 160 + k * 46 + 320, by - 160); ctx.stroke()
+    ctx.restore()
+    setc(ctx, '#2A2E33'); rrect(ctx, bx - 70, by - 95, 140, 190, 10); ctx.fill()
+    thick_line(ctx, (bx, by + 40), (bx + 30, by - 70), 26, '#8E979C')
+    setc(ctx, '#D3261E'); rrect(ctx, bx - 30, by - 110, 120, 44, 14); ctx.fill()
+    if brake_glow > 0:
+        glow(ctx, bx + 30, by - 88, 220, '#FF3B30', brake_glow * (0.5 + 0.5 * abs(math.sin(t * 5))))
+    # the empty driver's seat (left foreground)
+    if seat:
+        setc(ctx, '#15191E'); rrect(ctx, 20, 1180, 400, 700, 70); ctx.fill()                         # seat back
+        setc(ctx, '#2E353E'); rrect(ctx, 50, 1210, 340, 640, 60); ctx.fill()
+        setc(ctx, '#15191E'); rrect(ctx, 100, 1030, 240, 150, 50); ctx.fill()                          # headrest
+        setc(ctx, '#2E353E'); rrect(ctx, 116, 1046, 208, 118, 40); ctx.fill()
+        thick_line(ctx, (180, 1170), (180, 1215), 16, '#4A525A'); thick_line(ctx, (260, 1170), (260, 1215), 16, '#4A525A')
+        setc(ctx, '#3D4650'); ctx.set_line_width(4)
+        for k in range(4):
+            ctx.move_to(90, 1330 + k * 120); ctx.line_to(350, 1330 + k * 120); ctx.stroke()
+        setc(ctx, '#FFFFFF', 0.08); rrect(ctx, 70, 1220, 60, 600, 30); ctx.fill()
+        glow(ctx, 220, 1100, 260, '#BFD6FF', 0.08)
+    g = cairo.LinearGradient(0, 0, 0, H)
+    g.add_color_stop_rgba(0, 0, 0, 0, 0.25); g.add_color_stop_rgba(0.5, 0, 0, 0, 0.0); g.add_color_stop_rgba(1, 0, 0, 0, 0.5)
+    ctx.rectangle(-W, -H, W * 3, H * 3); ctx.set_source(g); ctx.fill()
+
+BRAKE_PIVOT = (430, 1380)
+
+def brake_closeup(ctx, t, pull=0.0, point=0.0, grip=0.0, glow_a=0.6):
+    """close-up of the emergency brake: hazard plate, red T-handle on a lever. pull 0..1 drags it down;
+    point 0..1 = the guard's finger reaching in to point at it; grip 0..1 = his hand closing on the handle."""
+    vgrad(ctx, -300, -300, W + 600, H + 600, '#30363C', '#1C2024')
+    setc(ctx, '#262B30'); ctx.set_line_width(3)
+    for y in range(-200, H + 200, 140):
+        ctx.move_to(-300, y); ctx.line_to(W + 300, y); ctx.stroke()
+    # hazard plate
+    px0, py0, pw, ph = 180, 600, 720, 1000
+    setc(ctx, '#E8C132'); rrect(ctx, px0, py0, pw, ph, 30); ctx.fill()
+    ctx.save(); rrect(ctx, px0, py0, pw, ph, 30); ctx.clip()
+    setc(ctx, '#121212'); ctx.set_line_width(60)
+    for k in range(-12, 14):
+        ctx.move_to(px0 - 400 + k * 130, py0 + ph + 200); ctx.line_to(px0 - 400 + k * 130 + 1100, py0 - 200); ctx.stroke()
+    ctx.restore()
+    setc(ctx, '#2A2E33'); rrect(ctx, px0 + 60, py0 + 60, pw - 120, ph - 120, 22); ctx.fill()
+    # label
+    setc(ctx, '#C9261F'); rrect(ctx, px0 + 110, py0 + 100, pw - 220, 120, 14); ctx.fill()
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(58)
+    for i, txt in enumerate(('EMERGENCY', 'BRAKE')):
+        pass
+    txt = 'EMERGENCY BRAKE'
+    ctx.set_font_size(54); ext = ctx.text_extents(txt)
+    setc(ctx, '#FFFFFF'); ctx.move_to(540 - ext.x_advance / 2, py0 + 180); ctx.show_text(txt)
+    # slot + lever
+    setc(ctx, '#0B0C0E'); rrect(ctx, BRAKE_PIVOT[0] - 40, 760 + 140, 80, 600, 40); ctx.fill()
+    ang = lerp(-0.35, 0.6, ease(pull))                               # radians from 'up', positive = toward the bottom right
+    L = 520
+    hx = BRAKE_PIVOT[0] + math.sin(ang + 0.25) * L
+    hy = BRAKE_PIVOT[1] - math.cos(ang + 0.25) * L
+    thick_line(ctx, BRAKE_PIVOT, (hx, hy), 54, '#9AA3A8')
+    thick_line(ctx, BRAKE_PIVOT, (hx, hy), 18, '#D9DEE1')
+    setc(ctx, '#6E777C'); circle(ctx, *BRAKE_PIVOT, 60); ctx.fill(); setc(ctx, '#B7C1C8'); circle(ctx, *BRAKE_PIVOT, 28); ctx.fill()
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang + 0.25)
+    setc(ctx, '#D3261E'); rrect(ctx, -150, -55, 300, 110, 44); ctx.fill()
+    setc(ctx, '#FF6A5A', 0.5); rrect(ctx, -130, -45, 260, 26, 13); ctx.fill()
+    ctx.restore()
+    if glow_a > 0:
+        glow(ctx, hx, hy, 380, '#FF3B30', glow_a * (0.45 + 0.25 * abs(math.sin(t * 4))))
+    g = LOOKS['guard']
+    if point > 0.01:                                                  # his hand, index finger pointing at the handle
+        off = (1 - ease(point)) * 700
+        fx, fy = hx + 316 + off, hy - 61 - off * 0.4
+        dx, dy = 0.84, -0.54                                          # direction back up his arm
+        thick_line(ctx, (fx + dx * 170, fy + dy * 170), (fx + dx * 1200, fy + dy * 1200), 170, g['jacket'])
+        thick_line(ctx, (fx + dx * 150, fy + dy * 150), (fx + dx * 210, fy + dy * 210), 176, g['jacket_dark'])
+        setc(ctx, g['skin']); ellipse(ctx, fx + dx * 60, fy + dy * 60, 105, 85); ctx.fill()
+        thick_line(ctx, (fx + dx * 20, fy + dy * 20), (fx - dx * 150, fy - dy * 150), 44, g['skin'])  # index finger
+        setc(ctx, _darken(g['skin'], 0.88)); circle(ctx, fx - dx * 150, fy - dy * 150, 22); ctx.fill()
+        for j in range(3):
+            setc(ctx, _darken(g['skin'], 0.85)); circle(ctx, fx + dx * 40 + 30 + j * 4, fy + dy * 40 + 40 + j * 34, 26); ctx.fill()
+    if grip > 0.01:                                                   # his hand closing over the handle
+        off = (1 - ease(grip)) * 600
+        cx, cy = hx + off * 0.7, hy - off
+        thick_line(ctx, (cx + 40, cy - 60), (cx + 420, cy - 1000), 180, g['jacket'])
+        thick_line(ctx, (cx + 30, cy - 50), (cx + 70, cy - 150), 186, g['jacket_dark'])
+        setc(ctx, g['skin']); ellipse(ctx, cx + 10, cy - 30, 140, 95); ctx.fill()
+        wrap = ease(prog(grip, 0.7, 1.0))
+        for j, o in enumerate((-90, -30, 30, 90)):
+            ln = lerp(40, 110, wrap)
+            thick_line(ctx, (cx + o, cy - 20), (cx + o * 1.05, cy - 20 + ln), 52, g['skin'])
+            setc(ctx, _darken(g['skin'], 0.85)); circle(ctx, cx + o * 1.05, cy - 20 + ln, 25); ctx.fill()
+        setc(ctx, _darken(g['skin'], 0.8), 0.6); ctx.set_line_width(4)
+        for o in (-60, 0, 60):
+            ctx.move_to(cx + o, cy - 60); ctx.line_to(cx + o, cy - 10); ctx.stroke()
+    g2 = cairo.LinearGradient(0, 0, 0, H)
+    g2.add_color_stop_rgba(0, 0, 0, 0, 0.35); g2.add_color_stop_rgba(0.5, 0, 0, 0, 0.0); g2.add_color_stop_rgba(1, 0, 0, 0, 0.45)
+    ctx.rectangle(-W, -H, W * 3, H * 3); ctx.set_source(g2); ctx.fill()
+    return hx, hy
+
+def clock_board(ctx, t, x, y, w, h, time_str='05:40'):
+    """station clock: black box with amber LED digits"""
+    setc(ctx, '#1A1D20'); rrect(ctx, x - 16, y - 16, w + 32, h + 32, 18); ctx.fill()
+    setc(ctx, '#050607'); rrect(ctx, x, y, w, h, 12); ctx.fill()
+    led_text(ctx, time_str, x + 10, y + 10, w - 20, h - 20, AMBER, t=t)
+    glow(ctx, x + w / 2, y + h / 2, w * 0.7, AMBER, 0.12)
+
+def phone_signal(ctx, t, time_str='5:40', date_str='Thursday, December 3', notes=(), wake=1.0, carrier='5G'):
+    """lock screen with signal back (full bars) and notifications"""
+    from lock_sets import phone_lock
+    phone_lock(ctx, t, time_str=time_str, date_str=date_str, notes=notes, wake=wake)
+    px, py, pw, ph = 150, 210, 780, 1560
+    ctx.select_font_face('Poppins', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); ctx.set_font_size(34)
+    for k in range(4):
+        setc(ctx, '#FFFFFF', 0.95 * wake); rrect(ctx, px + pw - 270 + k * 16, py + 78 - 10 - k * 6, 10, 10 + k * 6, 2); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.95 * wake); ctx.move_to(px + pw - 200, py + 80); ctx.show_text(carrier)
+    setc(ctx, '#FFFFFF', 0.9 * wake); ctx.set_line_width(3); rrect(ctx, px + pw - 140, py + 52, 64, 30, 8); ctx.stroke()
+    setc(ctx, '#FFFFFF', 0.9 * wake); rrect(ctx, px + pw - 135, py + 57, 14, 20, 4); ctx.fill()
+    rrect(ctx, px + pw - 73, py + 61, 6, 12, 2); ctx.fill()
