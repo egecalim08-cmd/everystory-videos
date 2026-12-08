@@ -2493,20 +2493,33 @@ def _feet_shadows(ctx, x0, x1, gy, a, t, wide=1.0):
         setc(ctx, '#050302', 0.92 * a); rrect(ctx, fx - (x1 - x0) * 0.08, gy - 2, (x1 - x0) * 0.16, 14, 5); ctx.fill()
 
 
-def bedroom(ctx, t, night=1.0, knock=0.0, feet=0.0, clock='3:04', lamp=0.0, hall=1.0, door_lean=0.0):
+def bedroom(ctx, t, night=1.0, knock=0.0, feet=0.0, clock='3:04', lamp=0.0, hall=1.0, door_lean=0.0, dawn=0.0):
     """POV from your bed: the end of the bed under the blanket, your bedroom wall with the door (white, closed; the
     hallway light glowing in the gap under it), a window with curtains, posters, the nightstand clock (red digits).
     night 0..1 = daylight -> moonlit dark; knock 0..1 = the door jolts in its frame; feet 0..1 = two shadows stand in
-    the gap; lamp 0..1 = the bedside lamp on (warm); hall 0..1 = hallway light under the door."""
+    the gap; lamp 0..1 = the bedside lamp on (warm); hall 0..1 = hallway light under the door;
+    dawn 0..1 (Part 8) = sunrise in the window: pink-orange sky, a warm sun shaft across the room."""
     vgrad(ctx, -200, -400, W + 400, 1900, '#7C8FA6', '#62758C')                       # blue-gray walls
     setc(ctx, '#9AA9BA'); ctx.rectangle(-200, 1480, W + 400, 22); ctx.fill()          # skirting
     vgrad(ctx, -200, 1500, W + 400, 600, '#7A6450', '#5A4838')                        # floor
     wx, wy, ww, wh = 70, 420, 360, 520                                                # window
     setc(ctx, '#E6E2D8'); ctx.rectangle(wx - 16, wy - 16, ww + 32, wh + 32); ctx.fill()
     vgrad(ctx, wx, wy, ww, wh, lerp_hex('#BFD8F0', '#0E1A30', night), lerp_hex('#E6F0FA', '#1C2C48', night))
-    if night > 0.3:
-        setc(ctx, '#E8EEF8', night); circle(ctx, wx + 250, wy + 130, 34); ctx.fill()
-        glow(ctx, wx + 250, wy + 130, 160, '#CFE0FF', 0.35 * night)
+    if night > 0.3 and dawn < 0.5:
+        setc(ctx, '#E8EEF8', night * (1 - 2 * dawn)); circle(ctx, wx + 250, wy + 130, 34); ctx.fill()
+        glow(ctx, wx + 250, wy + 130, 160, '#CFE0FF', 0.35 * night * (1 - 2 * dawn))
+    if dawn > 0:                                                                      # sunrise
+        ctx.save(); ctx.rectangle(wx, wy, ww, wh); ctx.clip()
+        g = cairo.LinearGradient(0, wy, 0, wy + wh)
+        g.add_color_stop_rgba(0, 0.36, 0.42, 0.68, dawn); g.add_color_stop_rgba(0.55, 0.98, 0.62, 0.52, dawn)
+        g.add_color_stop_rgba(1, 1.0, 0.84, 0.56, dawn)
+        ctx.rectangle(wx, wy, ww, wh); ctx.set_source(g); ctx.fill()
+        glow(ctx, wx + 140, wy + wh - 40, 260, '#FFE2A0', 0.9 * dawn)
+        setc(ctx, '#FFF4D6', dawn); circle(ctx, wx + 140, wy + wh - 30 + 60 * (1 - dawn), 46); ctx.fill()
+        setc(ctx, '#2A2430', 0.85 * dawn)                                             # rooftops across the street
+        poly(ctx, [(wx, wy + wh), (wx, wy + wh - 70), (wx + 90, wy + wh - 130), (wx + 180, wy + wh - 70), (wx + 230, wy + wh - 70),
+                   (wx + 300, wy + wh - 115), (wx + ww, wy + wh - 60), (wx + ww, wy + wh)]); ctx.fill()
+        ctx.restore()
     setc(ctx, '#E6E2D8'); ctx.rectangle(wx + ww / 2 - 6, wy, 12, wh); ctx.fill(); ctx.rectangle(wx, wy + wh / 2 - 6, ww, 12); ctx.fill()
     for (cx_, side) in ((wx - 40, -1), (wx + ww + 40, 1)):                           # curtains
         setc(ctx, '#3E5C76'); poly(ctx, [(cx_ - 50, wy - 60), (cx_ + 50, wy - 60), (cx_ + 30 + side * 10, wy + wh + 80), (cx_ - 60, wy + wh + 80)]); ctx.fill()
@@ -2561,6 +2574,11 @@ def bedroom(ctx, t, night=1.0, knock=0.0, feet=0.0, clock='3:04', lamp=0.0, hall
         _clock_digits(ctx, 42, 1192, 1.35, clock)
     else:
         setc(ctx, '#FFF6E0', 0.12); ctx.rectangle(-200, -400, W + 400, H + 800); ctx.fill()
+    if dawn > 0:                                                                      # warm sun shaft across the room
+        g = cairo.LinearGradient(wx, wy, wx + 900, wy + 1200)
+        g.add_color_stop_rgba(0, 1, 0.78, 0.5, 0.32 * dawn); g.add_color_stop_rgba(1, 1, 0.78, 0.5, 0)
+        poly(ctx, [(wx, wy + 120), (wx + ww, wy), (W + 300, wy + 900), (wx + 500, H)]); ctx.set_source(g); ctx.fill()
+        setc(ctx, '#FFB070', 0.08 * dawn); ctx.rectangle(-200, -400, W + 400, H + 800); ctx.fill()
     # the end of your bed, the blanket over your feet
     by = 1640
     ctx.save()
@@ -2635,3 +2653,476 @@ def bedroom_door_close(ctx, t, knock=0.0, feet=1.0, hand=0.0, hover=0.0, breath=
         setc(ctx, '#000000', 0.18); rrect(ctx, -70, -60, 140, 160, 50); ctx.fill()
         ctx.restore()
         glow(ctx, tx, ty, 260, '#FFD08A', 0.08)
+
+
+# ================================================================ Part 8 additions (series finale)
+# note_under_door(ctx, t, slide=, fingers=, feet=)   floor-level POV at the gap under your bedroom door: a folded
+#                                       note slides out, pushed by long gray fingertips; handwriting "please"
+# upstairs_hall(ctx, t, open_=, prints=, cam_z=, look_down=)  POV out of your bedroom door at sunrise: an empty
+#                                       upstairs hallway, a red runner with gray bare footprints to the stairs
+# stairs_down(ctx, t, prints=, door=)   POV from the top of the stairs: footprints on every step down to the front
+#                                       door, standing open onto the morning
+# street_view(ctx, t, prints=, kid_door=)  POV from your front step: frosty lawn, dark footprints across the street
+#                                       to the neighbors' blue house
+# neighbor_door(ctx, t, open_=, smile=, step=, close=)  the neighbors' porch: their little boy opens the door and
+#                                       smiles; the copy (your red hoodie, bare gray feet) steps inside
+LOOKS['neighbor_kid'] = dict(skin='#F0C6A0', hair='#B07A3E', hairstyle='messy', jacket='#8EC3E6', jacket_dark='#6FA6CC',
+                             sleeve='#8EC3E6', pants='#8EC3E6', shoes='#F0C6A0', pack=None, hood=False)
+COPY_FOOT = '#8C9499'
+
+
+def _handwriting(ctx, text, x, y, size, col='#2A2A30', a=1.0, seed=3, shake=1.0):
+    """shaky pencil handwriting (Patrick Hand), letter by letter around a centre point"""
+    ctx.save()
+    ctx.select_font_face('Patrick Hand', cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL); ctx.set_font_size(size)
+    total = ctx.text_extents(text).x_advance
+    cx = x - total / 2
+    for i, ch in enumerate(text):
+        r1 = math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; r1 -= math.floor(r1)
+        r2 = math.sin(seed * 4.1414 + i * 19.19) * 24634.6345; r2 -= math.floor(r2)
+        ctx.save(); ctx.translate(cx, y + (r1 - 0.5) * size * 0.12 * shake); ctx.rotate((r2 - 0.5) * 0.18 * shake)
+        setc(ctx, col, a); ctx.move_to(0, 0); ctx.show_text(ch)
+        ctx.restore()
+        cx += ctx.text_extents(ch).x_advance
+    ctx.restore()
+
+
+def note_under_door(ctx, t, slide=0.0, fingers=0.0, feet=1.0, glow_=1.0):
+    """floor-level POV at the bottom of your bedroom door at night: the dark door face, the bright strip of hallway
+    light in the gap with two feet shadows breaking it, wooden floor boards toward you. slide 0..1 = a folded sheet
+    of paper slides out of the gap toward you; fingers 0..1 = long gray fingertips push it through (drawn under the
+    gap only). The paper reads "please" in shaky pencil."""
+    GY = 980                                                                          # the gap
+    vgrad(ctx, -200, -300, W + 400, GY + 300, '#2E3644', '#232A36')                   # door face
+    setc(ctx, '#1A2029'); ctx.set_line_width(14)
+    ctx.rectangle(120, -200, 360, 1060); ctx.stroke(); ctx.rectangle(600, -200, 360, 1060); ctx.stroke()
+    setc(ctx, '#FFE2A0', 0.05); ctx.rectangle(-200, GY - 140, W + 400, 140); ctx.fill()
+    # the gap of light + the feet standing in it
+    setc(ctx, '#FFD89A', glow_); ctx.rectangle(-200, GY, W + 400, 34); ctx.fill()
+    if feet > 0:
+        for fx in (330 + 3 * math.sin(t * 0.6), 750 + 3 * math.sin(t * 0.6 + 1)):
+            setc(ctx, '#050302', 0.95 * feet); rrect(ctx, fx - 120, GY - 4, 240, 42, 12); ctx.fill()
+    # floor boards, receding into the gap
+    vgrad(ctx, -200, GY + 34, W + 400, H - GY, '#2C2118', '#120C08')
+    setc(ctx, '#000000', 0.35); ctx.set_line_width(4)
+    for k in range(-8, 9):
+        ctx.move_to(540 + k * 120, GY + 34); ctx.line_to(540 + k * 420, H + 40); ctx.stroke()
+    g = cairo.LinearGradient(0, GY + 34, 0, H)
+    g.add_color_stop_rgba(0, 1, 0.85, 0.55, 0.42 * glow_); g.add_color_stop_rgba(0.6, 1, 0.85, 0.55, 0.06 * glow_)
+    g.add_color_stop_rgba(1, 1, 0.85, 0.55, 0)
+    ctx.rectangle(-200, GY + 34, W + 400, H - GY); ctx.set_source(g); ctx.fill()
+    if feet > 0:                                                                      # their shadows stretch to you
+        for fx in (330, 750):
+            setc(ctx, '#000000', 0.5 * feet)
+            poly(ctx, [(fx - 120, GY + 34), (fx + 120, GY + 34), (fx + (fx - 540) * 1.4 + 300, H + 40), (fx + (fx - 540) * 1.4 - 300, H + 40)]); ctx.fill()
+    glow(ctx, 540, GY + 17, 700, '#FFD08A', 0.28 * glow_)
+    # the note (only below the gap)
+    u = ease(slide)
+    ctx.save(); ctx.rectangle(-200, GY + 30, W + 400, H); ctx.clip()
+    py_ = lerp(GY - 230, GY + 470, u)
+    ctx.save(); ctx.translate(540, py_); ctx.rotate(-0.05); ctx.scale(1.0, 0.62)
+    setc(ctx, '#000000', 0.45); rrect(ctx, -300, -205, 620, 430, 6); ctx.fill()       # shadow
+    vgrad(ctx, -310, -215, 620, 430, '#F2EDE0', '#D9D2C2')
+    setc(ctx, '#BDB4A2', 0.7); ctx.set_line_width(3); ctx.move_to(-310, 0); ctx.line_to(310, 0); ctx.stroke()  # fold
+    setc(ctx, '#9FB6D0', 0.35); ctx.set_line_width(2)
+    for k in range(-3, 4):
+        ctx.move_to(-280, k * 52 + 20); ctx.line_to(280, k * 52 + 20); ctx.stroke()  # ruled lines
+    _handwriting(ctx, 'please', 0, 60, 190, '#2A2A30', 0.92, seed=5, shake=1.2)
+    ctx.restore()
+    if fingers > 0:                                                                   # gray fingers pushing its far edge
+        fu = ease(fingers)
+        far = py_ - 215 * 0.62 + 75                                                   # the paper's far edge, on screen
+        reach = clamp((far - GY) / 300.0) * 300 * fu
+        for k, (fx, fw_, fl) in enumerate(((-150, 46, 0.86), (-52, 52, 1.0), (50, 52, 0.97), (146, 44, 0.8))):
+            ln = reach * fl + 24
+            x0 = 540 + fx + 4 * math.sin(t * 7 + k)
+            ctx.save(); ctx.translate(x0, GY + 6)
+            setc(ctx, '#6E767A'); rrect(ctx, -fw_ / 2, 0, fw_, ln, fw_ / 2); ctx.fill()          # finger
+            setc(ctx, COPY_FOOT); rrect(ctx, -fw_ / 2 + 4, 0, fw_ - 8, ln - 4, fw_ / 2 - 4); ctx.fill()
+            setc(ctx, '#5A6064', 0.6); ctx.set_line_width(3)
+            for kk in (0.35, 0.68):                                                   # knuckle creases
+                if ln * kk > 20:
+                    ctx.move_to(-fw_ * 0.3, ln * kk); ctx.curve_to(-fw_ * 0.1, ln * kk + 5, fw_ * 0.1, ln * kk + 5, fw_ * 0.3, ln * kk); ctx.stroke()
+            setc(ctx, '#B4BCC0'); ellipse(ctx, 0, ln - fw_ * 0.42, fw_ * 0.3, fw_ * 0.26); ctx.fill()   # nail
+            ctx.restore()
+        g = cairo.LinearGradient(0, GY + 6, 0, GY + 90)                                # the fingers come out of the dark gap
+        g.add_color_stop_rgba(0, 0, 0, 0, 0.75); g.add_color_stop_rgba(1, 0, 0, 0, 0)
+        ctx.rectangle(330, GY + 6, 420, 84); ctx.set_source(g); ctx.fill()
+    ctx.restore()
+    vg = cairo.RadialGradient(540, 1250, 300, 540, 1250, 1100)
+    vg.add_color_stop_rgba(0, 0, 0, 0, 0); vg.add_color_stop_rgba(1, 0, 0, 0, 0.6)
+    ctx.rectangle(0, 0, W, H); ctx.set_source(vg); ctx.fill()
+
+
+def _footprint(ctx, P, X, Z, side, s=1.0, a=1.0, col=COPY_FOOT, Y=0.0):
+    """a bare footprint on a floor plane, projected with P(X, Y, Z). side -1 left / +1 right; s = size scale"""
+    if a <= 0:
+        return
+    L, Wd = 0.26 * s, 0.10 * s
+    pts = []
+    for k in range(18):
+        ang = 2 * math.pi * k / 18
+        lx = math.cos(ang) * Wd * (0.82 if math.sin(ang) < 0 else 1.0)
+        lz = math.sin(ang) * L * 0.5
+        lx += side * 0.02 * s * math.sin(ang)                                          # arch
+        pts.append(P(X + lx, Y, Z + lz))
+    setc(ctx, col, a); ctx.move_to(*pts[0])
+    for p_ in pts[1:]:
+        ctx.line_to(*p_)
+    ctx.close_path(); ctx.fill()
+    for j, (tx, tr) in enumerate(((-0.065, 0.028), (-0.025, 0.022), (0.012, 0.02), (0.045, 0.018), (0.072, 0.015))):
+        cx_, cy_ = P(X + side * tx * s, Y, Z + L * 0.62)
+        ex_, _ = P(X + side * tx * s + tr * s, Y, Z + L * 0.62)
+        r = max(1.5, abs(ex_ - cx_))
+        circle(ctx, cx_, cy_, r); ctx.fill()
+
+
+def upstairs_hall(ctx, t, open_=1.0, prints=1.0, cam_z=0.0, look_down=0.0, sun=1.0):
+    """POV from your bedroom doorway at sunrise: the empty upstairs hallway (cream walls, a red runner on the wood
+    floor, Mom's door and the bathroom door shut, family photos), the stairwell at the end with the banister going
+    down and a tall window above it full of morning sun. Gray bare footprints walk down the runner and over the top
+    step. open_ 0..1 = your white bedroom door swings open toward you; cam_z = metres walked forward."""
+    HVy = 860 + look_down * -620
+    K = 460.0
+
+    def P(X, Y, Z):
+        Z = max(0.08, Z - cam_z)
+        return 540 + X * K / Z, HVy + (1.6 - Y) * K / Z
+    ZT, ZE = 4.6, 8.6                                                               # stair top, end wall
+    vgrad(ctx, -200, -800, W + 400, 3000, '#E8DCC6', '#CDBFA6')
+    _quad(ctx, [P(-1.0, 2.5, 0.3), P(1.0, 2.5, 0.3), P(1.0, 2.5, ZE), P(-1.0, 2.5, ZE)]); setc(ctx, '#F1EADC'); ctx.fill()   # ceiling
+    for side in (-1, 1):                                                            # side walls (down into the stairwell)
+        _quad(ctx, [P(side, 2.5, 0.3), P(side, 2.5, ZE), P(side, -2.7, ZE), P(side, -2.7, ZT), P(side, 0, ZT), P(side, 0, 0.3)])
+        setc(ctx, '#E3D5BC' if side < 0 else '#D8C9AE'); ctx.fill()
+        _quad(ctx, [P(side, 0.12, 0.3), P(side, 0.12, ZT), P(side, 0, ZT), P(side, 0, 0.3)]); setc(ctx, '#F4EFE6'); ctx.fill()   # skirting
+    _quad(ctx, [P(-1, 2.5, ZE), P(1, 2.5, ZE), P(1, -2.7, ZE), P(-1, -2.7, ZE)]); setc(ctx, '#EADFC9'); ctx.fill()           # end wall
+    wl = [P(-0.42, 2.2, ZE), P(0.42, 2.2, ZE), P(0.42, -0.4, ZE), P(-0.42, -0.4, ZE)]                                        # window
+    _quad(ctx, [P(-0.5, 2.28, ZE), P(0.5, 2.28, ZE), P(0.5, -0.48, ZE), P(-0.5, -0.48, ZE)]); setc(ctx, '#F7F3EA'); ctx.fill()
+    _quad(ctx, wl); ctx.save(); ctx.clip()
+    g = cairo.LinearGradient(0, wl[0][1], 0, wl[2][1])
+    g.add_color_stop_rgb(0, 0.62, 0.74, 0.92); g.add_color_stop_rgb(0.6, 1.0, 0.78, 0.62); g.add_color_stop_rgb(1, 1.0, 0.9, 0.7)
+    ctx.rectangle(0, wl[0][1], W, wl[2][1] - wl[0][1]); ctx.set_source(g); ctx.fill()
+    ctx.restore()
+    mx, my = P(0, 0.9, ZE); mt = P(0, 2.2, ZE); mb = P(0, -0.4, ZE)
+    setc(ctx, '#F7F3EA'); ctx.set_line_width(max(2, 0.04 * K / max(0.1, ZE - cam_z)))
+    ctx.move_to(mx, mt[1]); ctx.line_to(mx, mb[1]); ctx.stroke()
+    glow(ctx, mx, my, 900, '#FFD9A0', 0.45 * sun)
+    # sun shaft from the window down the hall
+    g = cairo.LinearGradient(mx, my, mx, H)
+    g.add_color_stop_rgba(0, 1, 0.86, 0.6, 0.30 * sun); g.add_color_stop_rgba(1, 1, 0.86, 0.6, 0.0)
+    poly(ctx, [wl[0], wl[1], P(0.8, 0, 1.0), P(-0.6, 0, 1.0)]); ctx.set_source(g); ctx.fill()
+    # doors on the side walls
+    for side, z0, z1, col in ((-1, 2.2, 3.1, '#F4F0E8'), (1, 1.0, 1.85, '#F4F0E8')):
+        _quad(ctx, [P(side, 2.12, z0 - 0.08), P(side, 2.12, z1 + 0.08), P(side, 0, z1 + 0.08), P(side, 0, z0 - 0.08)]); setc(ctx, '#FFFFFF'); ctx.fill()
+        _quad(ctx, [P(side, 2.05, z0), P(side, 2.05, z1), P(side, 0, z1), P(side, 0, z0)]); setc(ctx, col); ctx.fill()
+        _quad(ctx, [P(side, 2.05, z0), P(side, 2.05, z1), P(side, 0, z1), P(side, 0, z0)]); setc(ctx, '#000000', 0.06); ctx.fill()
+        kx, ky = P(side, 1.0, z1 - 0.1 if side < 0 else z0 + 0.1)
+        setc(ctx, '#B8A070'); circle(ctx, kx, ky, max(3, 0.05 * K / max(0.1, (z1 if side < 0 else z0) - cam_z))); ctx.fill()
+    for (z0, y0, c) in ((1.0, 1.35, '#6E8FA8'), (1.5, 1.5, '#C88B5A'), (3.6, 1.4, '#7E9A6A')):    # photos (left wall)
+        _quad(ctx, [P(-1, y0 + 0.32, z0), P(-1, y0 + 0.32, z0 + 0.36), P(-1, y0, z0 + 0.36), P(-1, y0, z0)]); setc(ctx, '#3A2E26'); ctx.fill()
+        _quad(ctx, [P(-1, y0 + 0.28, z0 + 0.04), P(-1, y0 + 0.28, z0 + 0.32), P(-1, y0 + 0.04, z0 + 0.32), P(-1, y0 + 0.04, z0 + 0.04)]); setc(ctx, c); ctx.fill()
+    # floor + runner
+    _quad(ctx, [P(-1, 0, 0.3), P(1, 0, 0.3), P(1, 0, ZT), P(-1, 0, ZT)]); setc(ctx, '#8A6648'); ctx.fill()
+    setc(ctx, '#6E4E36', 0.6); ctx.set_line_width(2)
+    for k in range(-4, 5):
+        a_ = P(k * 0.25, 0, 0.3); b_ = P(k * 0.25, 0, ZT); ctx.move_to(*a_); ctx.line_to(*b_); ctx.stroke()
+    _quad(ctx, [P(-0.48, 0, 0.3), P(0.48, 0, 0.3), P(0.48, 0, ZT), P(-0.48, 0, ZT)]); setc(ctx, '#8E3434'); ctx.fill()
+    for xx in (-0.42, 0.42):
+        _quad(ctx, [P(xx - 0.02, 0, 0.3), P(xx + 0.02, 0, 0.3), P(xx + 0.02, 0, ZT), P(xx - 0.02, 0, ZT)]); setc(ctx, '#D9B45A', 0.8); ctx.fill()
+    g = cairo.LinearGradient(0, P(0, 0, ZT)[1], 0, H)                               # sun on the floor
+    g.add_color_stop_rgba(0, 1, 0.85, 0.6, 0.35 * sun); g.add_color_stop_rgba(1, 1, 0.85, 0.6, 0.05 * sun)
+    _quad(ctx, [P(-1, 0, 0.3), P(1, 0, 0.3), P(1, 0, ZT), P(-1, 0, ZT)]); ctx.set_source(g); ctx.fill()
+    # the stair top: nosing + banister going down on the right
+    a_, b_ = P(-1, 0, ZT), P(1, 0, ZT)
+    setc(ctx, '#F4EFE6'); ctx.set_line_width(max(3, 0.05 * K / max(0.1, ZT - cam_z))); ctx.move_to(*a_); ctx.line_to(*b_); ctx.stroke()
+    np_ = [P(0.92, 1.05, ZT), P(0.92, 0, ZT)]
+    for k in range(9):                                                              # balusters down the stairs
+        zz = ZT + 0.32 * k; yy = -0.2 * k
+        p1, p2 = P(0.92, yy + 0.92, zz), P(0.92, max(yy, -2.7), zz)
+        setc(ctx, '#F6F2EA'); ctx.set_line_width(max(2, 0.035 * K / max(0.1, zz - cam_z))); ctx.move_to(*p1); ctx.line_to(*p2); ctx.stroke()
+    r1, r2 = P(0.92, 1.0, ZT), P(0.92, 1.0 - 0.2 * 12, ZT + 0.32 * 12)
+    setc(ctx, '#5A3A26'); ctx.set_line_width(max(4, 0.07 * K / max(0.1, ZT - cam_z))); ctx.move_to(*r1); ctx.line_to(*r2); ctx.stroke()
+    setc(ctx, '#5A3A26'); ctx.set_line_width(max(6, 0.11 * K / max(0.1, ZT - cam_z))); ctx.move_to(*np_[0]); ctx.line_to(*np_[1]); ctx.stroke()
+    _quad(ctx, [P(-1, 0, ZT), P(1, 0, ZT), P(1, -0.05, ZT), P(-1, -0.05, ZT)]); setc(ctx, '#000000', 0.2); ctx.fill()
+    # footprints: from your door, down the runner, over the top step
+    if prints > 0:
+        z = 0.75; k = 0
+        while z < ZT - 0.15:
+            side = -1 if k % 2 == 0 else 1
+            if z - cam_z > 0.25:
+                _footprint(ctx, P, side * 0.13 + 0.03 * math.sin(k * 1.3), z, side, 1.0, 0.82 * prints)
+            z += 0.42; k += 1
+    # your bedroom doorway (only while you stand in it)
+    if cam_z < 0.35:
+        dl, dr = P(-0.46, 2.05, 0.62), P(0.46, 0, 0.62)
+        fa = 1 - cam_z / 0.35
+        ctx.save(); setc(ctx, '#B9C3CC', fa)                                         # your room's wall around the doorway
+        ctx.rectangle(-200, -800, W + 400, 3000); ctx.rectangle(dr[0], dl[1], dl[0] - dr[0], dr[1] - dl[1])
+        ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD); ctx.fill(); ctx.restore()
+        setc(ctx, '#FFF4DE', 0.08 * fa); ctx.rectangle(-200, -800, W + 400, 3000); ctx.fill()
+        setc(ctx, '#F2EEE6', fa); ctx.set_line_width(46); ctx.rectangle(dl[0] - 23, dl[1] - 23, dr[0] - dl[0] + 46, dr[1] - dl[1] + 400); ctx.stroke()
+        u = ease(open_)
+        if u < 0.999:                                                                # the door, swinging toward you
+            hx_ = dl[0]
+            ex_ = lerp(dr[0], -260, u)
+            grow = 1 + 0.55 * u
+            top_far, bot_far = lerp(dl[1], dl[1] - 260, u), lerp(dr[1], dr[1] + 400, u)
+            poly(ctx, [(hx_, dl[1]), (ex_, top_far), (ex_, bot_far), (hx_, dr[1])])
+            setc(ctx, lerp_hex('#F0ECE2', '#D8D2C4', u)); ctx.fill()
+            kx_ = lerp(ex_, hx_, 0.12); ky_ = lerp((dl[1] + dr[1]) / 2, (top_far + bot_far) / 2, 0.88)
+            setc(ctx, '#B8A070'); circle(ctx, kx_, ky_, 22 * grow); ctx.fill()
+            setc(ctx, '#000000', 0.25 * u); poly(ctx, [(hx_, dl[1]), (ex_, top_far), (ex_, bot_far), (hx_, dr[1])]); ctx.fill()
+
+
+def stairs_down(ctx, t, prints=1.0, door=1.0, sun=1.0):
+    """POV from the top of the stairs looking down: carpeted steps, a gray bare footprint on every step, the handrail
+    on the right; at the bottom the front door stands wide open and the morning floods in across the hall floor."""
+    K, HVy = 900.0, 520.0
+
+    def P(X, Y, Z):
+        Z = max(0.1, Z)
+        return 540 + X * K / Z, HVy + (1.6 - Y) * K / Z
+    N, RZ, RY, Z0 = 9, 0.28, 0.19, 1.15
+    ZL = Z0 + N * RZ                                                                # landing starts
+    YL = -N * RY
+    ZD = ZL + 1.25                                                                  # front wall with the door
+    vgrad(ctx, -200, -400, W + 400, 2600, '#D8C9AE', '#B8A88E')
+    _quad(ctx, [P(-0.6, 2.5, 0.5), P(0.6, 2.5, 0.5), P(0.6, 2.5 + YL * 0.6, ZD), P(-0.6, 2.5 + YL * 0.6, ZD)]); setc(ctx, '#EFE7D8'); ctx.fill()
+    for side in (-1, 1):
+        _quad(ctx, [P(side * 0.6, 2.5, 0.5), P(side * 0.6, 2.5 + YL * 0.6, ZD), P(side * 0.6, YL, ZD), P(side * 0.6, YL, ZL), P(side * 0.6, 0, Z0), P(side * 0.6, 0, 0.5)])
+        setc(ctx, '#E1D3B9' if side < 0 else '#D3C3A6'); ctx.fill()
+    # front wall + the open door
+    _quad(ctx, [P(-0.6, 2.5 + YL * 0.6, ZD), P(0.6, 2.5 + YL * 0.6, ZD), P(0.6, YL, ZD), P(-0.6, YL, ZD)]); setc(ctx, '#E6DAC3'); ctx.fill()
+    d0, d1 = P(-0.42, YL + 2.05, ZD), P(0.42, YL, ZD)
+    setc(ctx, '#F6F2EA'); ctx.rectangle(d0[0] - 14, d0[1] - 14, d1[0] - d0[0] + 28, d1[1] - d0[1] + 14); ctx.fill()
+    g = cairo.LinearGradient(0, d0[1], 0, d1[1])
+    g.add_color_stop_rgb(0, 1.0, 0.84, 0.66); g.add_color_stop_rgb(0.55, 1.0, 0.94, 0.82); g.add_color_stop_rgb(1, 0.78, 0.84, 0.8)
+    ctx.rectangle(d0[0], d0[1], d1[0] - d0[0], d1[1] - d0[1]); ctx.set_source(g); ctx.fill()
+    setc(ctx, '#7A8C7E', 0.7); ctx.rectangle(d0[0], d0[1] + (d1[1] - d0[1]) * 0.72, d1[0] - d0[0], (d1[1] - d0[1]) * 0.28); ctx.fill()   # lawn outside
+    setc(ctx, '#5E6E8A', 0.55); poly(ctx, [(d0[0], d0[1] + (d1[1] - d0[1]) * 0.72), (d0[0] + (d1[0] - d0[0]) * 0.3, d0[1] + (d1[1] - d0[1]) * 0.5),
+                                          (d0[0] + (d1[0] - d0[0]) * 0.7, d0[1] + (d1[1] - d0[1]) * 0.56), (d1[0], d0[1] + (d1[1] - d0[1]) * 0.5),
+                                          (d1[0], d0[1] + (d1[1] - d0[1]) * 0.72)]); ctx.fill()                                 # house across the street
+    u = ease(door)                                                                  # door panel swung in (left)
+    pw_ = (d1[0] - d0[0]) * lerp(1.0, 0.28, u)
+    poly(ctx, [(d0[0], d0[1]), (d0[0] + pw_, d0[1] - 10 * u), (d0[0] + pw_, d1[1] + 14 * u), (d0[0], d1[1])]); setc(ctx, '#7A2E2A'); ctx.fill()
+    glow(ctx, (d0[0] + d1[0]) / 2, (d0[1] + d1[1]) / 2, 700, '#FFE2B0', 0.5 * sun * u)
+    # landing floor + light spilling in
+    _quad(ctx, [P(-0.6, YL, ZL), P(0.6, YL, ZL), P(0.6, YL, ZD), P(-0.6, YL, ZD)]); setc(ctx, '#8A6648'); ctx.fill()
+    poly(ctx, [(d0[0], d1[1]), (d1[0], d1[1]), P(0.7, YL, ZL), P(-0.5, YL, ZL)]); setc(ctx, '#FFE2B0', 0.45 * sun * u); ctx.fill()
+    _quad(ctx, [P(-0.3, YL, ZD - 0.5), P(0.3, YL, ZD - 0.5), P(0.3, YL, ZD - 0.1), P(-0.3, YL, ZD - 0.1)]); setc(ctx, '#5E4A3A'); ctx.fill()    # doormat
+    # steps, far to near (treads; risers face away)
+    for k in range(N - 1, -1, -1):
+        za, zb, yy = Z0 + k * RZ, Z0 + (k + 1) * RZ, -k * RY
+        _quad(ctx, [P(-0.6, yy, za), P(0.6, yy, za), P(0.6, yy, zb), P(-0.6, yy, zb)]); setc(ctx, '#B8A68C'); ctx.fill()
+        _quad(ctx, [P(-0.36, yy, za), P(0.36, yy, za), P(0.36, yy, zb), P(-0.36, yy, zb)]); setc(ctx, '#8E3434'); ctx.fill()
+        _quad(ctx, [P(-0.36, yy, za), P(0.36, yy, za), P(0.36, yy, zb), P(-0.36, yy, zb)])
+        g = cairo.LinearGradient(0, P(0, yy, zb)[1], 0, P(0, yy, za)[1])
+        g.add_color_stop_rgba(0, 0, 0, 0, 0.25); g.add_color_stop_rgba(1, 1, 0.9, 0.7, 0.12 * sun); ctx.set_source(g); ctx.fill()
+        a_, b_ = P(-0.6, yy, za), P(0.6, yy, za)
+        setc(ctx, '#F2E8D6'); ctx.set_line_width(max(3, 0.03 * K / za)); ctx.move_to(*a_); ctx.line_to(*b_); ctx.stroke()
+        if prints > 0:
+            side = -1 if k % 2 == 0 else 1
+            _footprint(ctx, P, side * 0.11, (za + zb) / 2 - 0.02, side, 0.82, 0.85 * prints, Y=yy)
+    if prints > 0:                                                                  # across the landing, out the door
+        for j, zz in enumerate((ZL + 0.25, ZL + 0.6, ZL + 0.95)):
+            side = -1 if j % 2 == 0 else 1
+            _footprint(ctx, P, side * 0.1, zz, side, 0.85, 0.8 * prints, Y=YL)
+    # handrail on the right wall
+    r1, r2 = P(0.55, 0.95, 0.6), P(0.55, 0.95 + YL, ZL + 0.1)
+    setc(ctx, '#5A3A26'); ctx.set_line_width(26); ctx.set_line_cap(cairo.LINE_CAP_ROUND); ctx.move_to(*r1); ctx.line_to(*r2); ctx.stroke()
+    setc(ctx, '#8A5E40'); ctx.set_line_width(8); ctx.move_to(r1[0] - 6, r1[1] - 8); ctx.line_to(r2[0] - 2, r2[1] - 3); ctx.stroke()
+    vg = cairo.RadialGradient(540, 1100, 400, 540, 1100, 1200)
+    vg.add_color_stop_rgba(0, 0, 0, 0, 0); vg.add_color_stop_rgba(1, 0, 0, 0, 0.45)
+    ctx.rectangle(0, 0, W, H); ctx.set_source(vg); ctx.fill()
+
+
+def _blue_house(ctx, cx, base, s, door_open=0.0, porch=1.0, inside=None):
+    """the neighbors' house across the street: pale blue siding, white trim, a white front door with a small window,
+    a porch light. door_open 0..1 swings the door in; inside(ctx, x, y, w, h) draws what stands in the doorway."""
+    ctx.save(); ctx.translate(cx, base); ctx.scale(s, s)
+    w, h = 560, 430
+    setc(ctx, '#2E3A4E'); poly(ctx, [(-w / 2 - 40, -h), (0, -h - 230), (w / 2 + 40, -h)]); ctx.fill()          # roof
+    setc(ctx, '#8FB0C8'); ctx.rectangle(-w / 2, -h, w, h); ctx.fill()
+    setc(ctx, '#7697B0', 0.7)
+    for k in range(16):
+        ctx.rectangle(-w / 2, -h + k * 27, w, 3); ctx.fill()
+    for wx in (-200, 110):                                                            # windows, dark inside
+        setc(ctx, '#F4F2EC'); ctx.rectangle(wx - 8, -h + 90 - 8, 106, 136); ctx.fill()
+        vgrad(ctx, wx, -h + 90, 90, 120, '#3A4660', '#2A3348')
+        setc(ctx, '#FFD8A8', 0.35); ctx.rectangle(wx + 6, -h + 96, 34, 50); ctx.fill()
+        setc(ctx, '#F4F2EC'); ctx.rectangle(wx + 42, -h + 90, 6, 120); ctx.fill()
+    dx, dw, dh = -55, 120, 230                                                        # front door
+    setc(ctx, '#F4F2EC'); ctx.rectangle(dx - 10, -dh - 10, dw + 20, dh + 10); ctx.fill()
+    vgrad(ctx, dx, -dh, dw, dh, '#FFDCA4', '#F0B070')
+    if inside:
+        inside(ctx, dx, -dh, dw, dh)
+    u = ease(door_open)
+    ctx.save(); ctx.translate(dx + dw, -dh); ctx.scale(-max(0.06, 1 - 0.85 * u), 1)
+    setc(ctx, '#F7F5F0'); ctx.rectangle(0, 0, dw, dh); ctx.fill()
+    setc(ctx, '#E0DCD2'); ctx.set_line_width(4); ctx.rectangle(16, 110, dw - 32, 100); ctx.stroke()
+    setc(ctx, '#BFD0E0'); ctx.rectangle(30, 22, dw - 60, 66); ctx.fill()
+    ctx.restore()
+    glow(ctx, dx - 30, -dh + 30, 70, '#FFE6B0', 0.9 * porch)
+    setc(ctx, '#FFF2D0', porch); circle(ctx, dx - 30, -dh + 30, 8); ctx.fill()
+    setc(ctx, '#C9C3B6'); ctx.rectangle(dx - 50, 0, dw + 100, 22); ctx.fill()          # step
+    ctx.restore()
+
+
+def street_view(ctx, t, prints=1.0, porch=1.0):
+    """POV from your front step at sunrise: frost on your lawn with a trail of dark bare footprints, the empty street,
+    and across it the neighbors' pale blue house with its porch light still on; the prints go up their path."""
+    vgrad(ctx, -300, -500, W + 600, 1500, '#5C6A98', '#F2A27A')
+    glow(ctx, 900, 980, 700, '#FFD9A0', 0.6)
+    setc(ctx, '#FFF0D0'); circle(ctx, 900, 1000, 60); ctx.fill()
+    setc(ctx, '#2A2838')                                                              # tree line + other roofs
+    for k in range(12):
+        circle(ctx, k * 110 - 80, 905 + 25 * math.sin(k * 2.1), 95); ctx.fill()
+    poly(ctx, [(-200, 960), (-200, 830), (40, 720), (230, 830), (230, 960)]); ctx.fill()
+    poly(ctx, [(880, 960), (880, 820), (1080, 730), (1300, 820), (1300, 960)]); ctx.fill()
+    vgrad(ctx, -300, 950, W + 600, 120, '#7C8A8E', '#9AA6A8')                         # their lawn
+    _blue_house(ctx, 540, 1000, 1.0, 0.0, porch)
+    setc(ctx, '#C9C3B6'); poly(ctx, [(505, 1022), (575, 1022), (600, 1075), (480, 1075)]); ctx.fill()  # their path
+    setc(ctx, '#BFC5C6'); ctx.rectangle(-300, 1075, W + 600, 30); ctx.fill()           # far sidewalk
+    vgrad(ctx, -300, 1105, W + 600, 150, '#3E4246', '#4A4E52')                         # the street
+    setc(ctx, '#E8D27A', 0.8)
+    for k in range(-3, 9):
+        ctx.rectangle(k * 170 + 20, 1176, 90, 9); ctx.fill()
+    setc(ctx, '#C9CDCE'); ctx.rectangle(-300, 1255, W + 600, 46); ctx.fill()           # your sidewalk
+    vgrad(ctx, -300, 1300, W + 600, 1400, '#C9D6D8', '#8FA4A8')                       # your frosty lawn
+    setc(ctx, '#FFFFFF', 0.35)
+    for k in range(260):
+        x_ = (k * 137.7) % (W + 200) - 100; y_ = 1310 + ((k * 61.3) % 1000)
+        circle(ctx, x_, y_, 1.5 + (y_ - 1300) / 300); ctx.fill()
+    glow(ctx, 900, 1300, 600, '#FFC890', 0.18)
+
+    def P(X, Y, Z):
+        Z = max(0.2, Z)
+        return 540 + X * 520 / Z, 880 + (1.6 - Y) * 520 / Z
+    if prints > 0:                                                                    # the trail: your lawn -> street -> their path
+        z, k = 0.75, 0
+        while z < 6.6:
+            side = -1 if k % 2 == 0 else 1
+            xl = 0.25 * math.sin(z * 0.9) * clamp((5.0 - z) / 3.0)                     # wanders, then straight up their path
+            if z < 2.0:
+                col, a = '#3A464A', 0.9                                               # dark prints melted in the frost
+            elif z < 2.25:
+                col, a = '#8A9092', 0.6
+            elif z < 3.7:
+                col, a = '#7E8488', 0.45                                              # damp prints on the asphalt
+            elif z < 4.3:
+                col, a = '#8A9092', 0.6
+            else:
+                col, a = '#4A5652', 0.75
+            _footprint(ctx, P, xl + side * 0.12, z, side, 1.0, a * prints, col=col)
+            z += 0.32 * (1 + 0.12 * z); k += 1
+    vg = cairo.RadialGradient(540, 1100, 400, 540, 1100, 1250)
+    vg.add_color_stop_rgba(0, 0, 0, 0, 0); vg.add_color_stop_rgba(1, 0, 0, 0, 0.45)
+    ctx.rectangle(0, 0, W, H); ctx.set_source(vg); ctx.fill()
+
+
+def _copy_back(ctx, cx, fy, s, t, walk=0.0, a=1.0):
+    """the copy seen from behind: your red hoodie (hood down), your dark short hair, jeans, and bare gray feet.
+    fy = feet line; walk 0..1 animates a slow step."""
+    lk = LOOKS['you']
+    R = 62 * s
+    ph = walk * math.pi * 2
+    ctx.save(); ctx.translate(cx, fy)
+    top = -R * 11.2
+    for k, sgn in enumerate((-1, 1)):                                                   # legs + gray feet
+        lift = max(0.0, math.sin(ph + k * math.pi)) * (1 if walk > 0 else 0)
+        lx = sgn * 50 * s
+        y0, y1 = top + R * 6.3, -R * 0.35 - lift * R * 0.5
+        thick_line(ctx, (lx, y0), (lx * 1.08, y1), 72 * s, hexc(lk['pants']))
+        setc(ctx, COPY_FOOT, a); ellipse(ctx, lx * 1.08, y1 + R * 0.12, 36 * s, 22 * s); ctx.fill()   # heel
+        setc(ctx, '#6E767A', a); ctx.rectangle(lx * 1.08 - 26 * s, y1 - R * 0.25, 52 * s, R * 0.3); ctx.fill()  # ankle
+    ctx.translate(0, top)
+    ctx.move_to(-R * 0.5, R * 0.95)                                                    # hoodie from behind
+    ctx.curve_to(-R * 1.5, R * 1.0, -R * 2.0, R * 1.3, -R * 2.05, R * 2.2)
+    ctx.curve_to(-R * 1.95, R * 4.0, -R * 1.85, R * 5.6, -R * 1.7, R * 6.6); ctx.line_to(R * 1.7, R * 6.6)
+    ctx.curve_to(R * 1.85, R * 5.6, R * 1.95, R * 4.0, R * 2.05, R * 2.2)
+    ctx.curve_to(R * 2.0, R * 1.3, R * 1.5, R * 1.0, R * 0.5, R * 0.95); ctx.close_path()
+    setc(ctx, lk['jacket'], a); ctx.fill_preserve()
+    ctx.save(); ctx.clip()
+    g = cairo.LinearGradient(-R * 2, 0, R * 2, 0)
+    g.add_color_stop_rgba(0, 0, 0, 0, 0.35); g.add_color_stop_rgba(0.4, 0, 0, 0, 0.0); g.add_color_stop_rgba(1, 0, 0, 0, 0.3)
+    ctx.rectangle(-R * 2.1, R * 0.9, R * 4.2, R * 5.8); ctx.set_source(g); ctx.fill()
+    ctx.restore()
+    setc(ctx, lk['jacket_dark'], a); rrect(ctx, -R * 1.8, R * 6.1, R * 3.6, R * 0.55, R * 0.2); ctx.fill()
+    for sgn in (-1, 1):                                                                # arms hanging
+        thick_line(ctx, (sgn * R * 1.85, R * 1.7), (sgn * R * 2.15, R * 5.0), 54 * s, hexc(lk['jacket_dark']))
+        setc(ctx, COPY_FOOT, a); ellipse(ctx, sgn * R * 2.18, R * 5.35, 22 * s, 34 * s); ctx.fill()   # gray hands
+    setc(ctx, _darken(lk['skin'], 0.8), a); ctx.rectangle(-R * 0.32, R * 0.55, R * 0.64, R * 0.6); ctx.fill()
+    setc(ctx, lk['jacket_dark'], a); ellipse(ctx, 0, R * 1.15, R * 1.1, R * 0.5); ctx.fill()
+    setc(ctx, lk['jacket'], a); ellipse(ctx, 0, R * 1.05, R * 0.95, R * 0.36); ctx.fill()
+    setc(ctx, _darken(lk['skin'], 0.88), a); ellipse(ctx, -R * 0.9, R * 0.05, R * 0.17, R * 0.24); ctx.fill(); ellipse(ctx, R * 0.9, R * 0.05, R * 0.17, R * 0.24); ctx.fill()
+    setc(ctx, lk['hair'], a); ellipse(ctx, 0, -R * 0.05, R * 0.92, R * 1.0); ctx.fill()
+    setc(ctx, _darken(lk['skin'], 0.82), a); ellipse(ctx, 0, R * 0.78, R * 0.42, R * 0.18); ctx.fill()
+    ctx.restore()
+
+
+def neighbor_door(ctx, t, open_=0.0, smile=0.0, wave=0.0, step=0.0, close=0.0):
+    """the neighbors' porch at sunrise, close: pale blue siding, the white door, porch light, a WELCOME mat. open_
+    0..1 = their little boy (light-blue pajamas, messy hair) opens the door; smile 0..1 = he smiles; wave 0..1 = he
+    waves someone in; step 0..1 = the copy (from behind: your red hoodie, bare gray feet) walks up and into the house;
+    close 0..1 = the door swings shut behind it, leaving a strip of warm light."""
+    vgrad(ctx, -200, -300, W + 400, 2400, '#8FB0C8', '#7896AE')                       # siding
+    setc(ctx, '#6E8CA4', 0.7)
+    for k in range(-4, 80):
+        ctx.rectangle(-200, k * 34, W + 400, 4); ctx.fill()
+    setc(ctx, '#FFB070', 0.12); ctx.rectangle(-200, -300, W + 400, 2400); ctx.fill()   # sunrise warmth
+    dx, dy, dw, dh = 300, 420, 480, 1060                                              # doorway
+    setc(ctx, '#F4F2EC'); ctx.rectangle(dx - 40, dy - 40, dw + 80, dh + 40); ctx.fill()
+    vgrad(ctx, dx, dy, dw, dh, '#FFDCA4', '#E8A868')                                   # warm hallway behind
+    setc(ctx, '#C89060', 0.5); ctx.rectangle(dx + dw * 0.55, dy + 120, 18, dh - 120); ctx.fill()   # a stair rail inside
+    glow(ctx, dx + dw / 2, dy + 200, 500, '#FFF0C8', 0.4)
+    ctx.save(); ctx.rectangle(dx, dy, dw, dh); ctx.clip()
+    st = ease(step)
+    inside_now = close > 0                                                            # it is in: the door shuts on it
+    cx_ = lerp(330, dx + dw * 0.33, st)
+    cfy = lerp(2350, dy + dh + 20, st) - (30 if inside_now else 0)
+    cs = lerp(1.9, 1.12, st)
+    porch_off = ease(prog(close, 0.8, 1.0))
+    # the kid, in the doorway, stepping aside to let it in
+    ka = 1.0
+    kx, kfy, ks = dx + dw * 0.6 + 70 * st, dy + dh - 10, 1.18
+    p = default_pose()
+    wv = wave * (0.55 + 0.25 * math.sin(t * 8))
+    p.update(arm_f=0.1 + 1.6 * wv, elbow_f=0.2 + 1.2 * wv, arm_b=0.08, elbow_b=0.15, smile=0.2 + 0.8 * smile,
+             mouth=0.15 * smile, blink=blink_at(t, 4, 3.3), look=(0.0, 0.08), brow=-0.3 * smile, tilt=0.06 * smile)
+    if ka > 0:
+        ctx.push_group()
+        draw_character(ctx, kx, kfy, ks, 'neighbor_kid', p, facing=0)
+        R = 70 * ks; hx, hy = kx, kfy - 452 * ks
+        setc(ctx, '#FFFFFF', 0.85)                                                     # little stars on the pajamas
+        for (ox, oy) in ((-0.6, 1.9), (0.5, 2.4), (-0.2, 3.1), (0.7, 3.5)):
+            circle(ctx, hx + ox * R, hy + oy * R, 7); ctx.fill()
+        ctx.pop_group_to_source(); ctx.paint_with_alpha(ka)
+    if inside_now:
+        _copy_back(ctx, cx_, cfy, cs, t, walk=0.0)
+    ctx.restore()
+    # the door (hinged on the right, swinging in)
+    u = ease(open_) * (1 - ease(close) * 0.97)
+    ctx.save(); ctx.translate(dx + dw, dy); ctx.scale(-max(0.03, 1 - 0.86 * u), 1)
+    setc(ctx, '#F7F5F0'); ctx.rectangle(0, 0, dw, dh); ctx.fill()
+    setc(ctx, '#E2DED4'); ctx.set_line_width(10)
+    ctx.rectangle(50, 520, dw - 100, 470); ctx.stroke()
+    setc(ctx, '#BFD0E0'); ctx.rectangle(70, 70, dw - 140, 330); ctx.fill()
+    setc(ctx, '#FFFFFF', 0.4); poly(ctx, [(90, 90), (200, 90), (110, 380), (90, 380)]); ctx.fill()
+    setc(ctx, '#B8A070'); circle(ctx, dw - 60, 560, 26); ctx.fill()
+    setc(ctx, '#000000', 0.2 * u); ctx.rectangle(0, 0, dw, dh); ctx.fill()
+    ctx.restore()
+    # porch light, mat, step
+    glow(ctx, dx - 110, dy + 160, 220, '#FFE6B0', 0.8 * (1 - porch_off))
+    setc(ctx, '#2E2A26'); rrect(ctx, dx - 150, dy + 100, 80, 130, 14); ctx.fill()
+    setc(ctx, lerp_hex('#FFF2D0', '#5A5850', porch_off)); rrect(ctx, dx - 138, dy + 115, 56, 90, 10); ctx.fill()
+    vgrad(ctx, -200, dy + dh, W + 400, H - dy - dh + 200, '#9C968A', '#6E685E')        # porch floor
+    setc(ctx, '#5E4A3A'); poly(ctx, [(dx + 20, dy + dh + 30), (dx + dw - 20, dy + dh + 30), (dx + dw + 60, dy + dh + 210), (dx - 60, dy + dh + 210)]); ctx.fill()
+    text_c(ctx, 'WELCOME', dx + dw / 2, dy + dh + 145, 64, '#C8B08A')
+    g = cairo.LinearGradient(0, dy + dh, 0, H)                                        # warm spill from the doorway
+    g.add_color_stop_rgba(0, 1, 0.85, 0.55, 0.35 * u); g.add_color_stop_rgba(1, 1, 0.85, 0.55, 0)
+    poly(ctx, [(dx, dy + dh), (dx + dw * max(0.04, u), dy + dh), (dx + dw * max(0.04, u) + 250, H), (dx - 250, H)]); ctx.set_source(g); ctx.fill()
+    # the copy, walking up from the bottom of the frame to the threshold
+    if step > 0 and not inside_now:
+        _copy_back(ctx, cx_, cfy, cs, t, walk=(t * 0.9) % 1.0 if st < 0.98 else 0.0)
+    if porch_off > 0:
+        setc(ctx, '#0A1020', 0.35 * porch_off); ctx.rectangle(-200, -300, W + 400, 2400); ctx.fill()
