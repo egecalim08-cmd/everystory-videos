@@ -778,3 +778,202 @@ def side_doors(ctx, t, k=0.0, behind=None, flicker=0.0, warn=0.0):
     ctx.rectangle(-W, -H, W * 3, H * 3); ctx.set_source(g); ctx.fill()
     if lv < 0.5:
         shade(ctx, 0.6)
+
+# ---------------------------------------------------------------- Part 4: the night guard
+LOOKS['guard'] = dict(skin='#B98563', hair='#2A2420', hairstyle='short', jacket='#26324A', jacket_dark='#1B2436',
+                      pants='#1F2738', shoes='#121417', pack=None, hood=False)
+GUARD_GOLD = '#D9B44A'
+GUARD_HEAD = dict(LOOKS['guard'], pants=NOLEG, shoes=NOLEG)
+
+def _shield(ctx, x, y, r):
+    poly(ctx, [(x - r, y - r * 0.9), (x + r, y - r * 0.9), (x + r * 0.95, y + r * 0.2), (x, y + r * 1.1), (x - r * 0.95, y + r * 0.2)])
+
+def guard_cap(ctx, hx, hy, R, top=0.0):
+    """peaked security cap on a head centred at (hx, hy), radius R (front view). top=1: seen from above (head bowed)."""
+    ctx.save(); ctx.translate(hx, hy)
+    if top > 0.5:
+        setc(ctx, '#1E2940'); ellipse(ctx, 0, -R * 0.1, R * 1.02, R * 0.92); ctx.fill()
+        setc(ctx, '#26324A'); ellipse(ctx, 0, -R * 0.18, R * 0.8, R * 0.66); ctx.fill()
+        setc(ctx, '#0B0E14'); ellipse(ctx, 0, R * 0.72, R * 0.8, R * 0.26); ctx.fill()        # visor tipped down
+        ctx.restore(); return
+    setc(ctx, '#1E2940'); ellipse(ctx, 0, -R * 0.92, R * 1.1, R * 0.4); ctx.fill()
+    setc(ctx, '#26324A'); rrect(ctx, -R * 0.97, -R * 0.94, R * 1.94, R * 0.36, R * 0.12); ctx.fill()
+    setc(ctx, '#11161F'); ctx.rectangle(-R * 0.97, -R * 0.66, R * 1.94, R * 0.13); ctx.fill()
+    setc(ctx, '#0B0E14')
+    ctx.move_to(-R * 1.0, -R * 0.55); ctx.curve_to(-R * 0.6, -R * 0.38, R * 0.6, -R * 0.38, R * 1.0, -R * 0.55)
+    ctx.line_to(R * 0.95, -R * 0.6); ctx.line_to(-R * 0.95, -R * 0.6); ctx.close_path(); ctx.fill()
+    setc(ctx, GUARD_GOLD); _shield(ctx, 0, -R * 0.8, R * 0.13); ctx.fill()
+    ctx.restore()
+
+def guard_eyes(ctx, hx, hy, R, red=1.0, tears=1.0, t=0.0):
+    """red, swollen rims and tear streaks over a front-view face"""
+    er = R * 0.2
+    ey = hy - R * 0.02
+    for k, ex in enumerate((hx - R * 0.36, hx + R * 0.36)):
+        if red > 0:
+            setc(ctx, '#C8504A', 0.38 * red); ctx.set_line_width(R * 0.045)
+            ellipse(ctx, ex, ey, er * 1.22, er * 1.18); ctx.stroke()
+            setc(ctx, '#8A4A40', 0.45 * red); ctx.set_line_width(R * 0.04)
+            ctx.arc(ex, ey + er * 0.4, er * 1.1, 0.25 * math.pi, 0.75 * math.pi); ctx.stroke()
+        if tears > 0:
+            x0, y0 = ex + (er * 0.5 if k else -er * 0.5), ey + er * 1.1
+            setc(ctx, '#BFE3F2', 0.55 * tears); ctx.set_line_width(R * 0.05); ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.move_to(x0, y0); ctx.curve_to(x0, y0 + R * 0.2, x0 + (R * 0.04 if k else -R * 0.04), y0 + R * 0.35, x0, y0 + R * 0.5); ctx.stroke()
+            ph = (t * 0.6 + k * 0.45) % 1.0
+            setc(ctx, '#DDF2FF', 0.85 * tears * (1 - ph)); ellipse(ctx, x0, y0 + R * 0.5 * ph, R * 0.05, R * 0.07); ctx.fill()
+
+def _uniform_details(ctx, x, top_y, s):
+    tw = 128 * s
+    setc(ctx, '#E9ECEE'); poly(ctx, [(x - 24 * s, top_y - 2 * s), (x + 24 * s, top_y - 2 * s), (x, top_y + 44 * s)]); ctx.fill()
+    setc(ctx, '#11161F'); poly(ctx, [(x - 6 * s, top_y + 8 * s), (x + 6 * s, top_y + 8 * s), (x + 8 * s, top_y + 70 * s), (x, top_y + 80 * s), (x - 8 * s, top_y + 70 * s)]); ctx.fill()
+    setc(ctx, GUARD_GOLD); _shield(ctx, x + tw * 0.26, top_y + 62 * s, 13 * s); ctx.fill()            # badge
+    setc(ctx, '#3A465E'); rrect(ctx, x - tw * 0.36, top_y + 46 * s, 36 * s, 26 * s, 4 * s); ctx.fill()   # name tag
+    setc(ctx, '#C9CED6'); ctx.rectangle(x - tw * 0.34, top_y + 56 * s, 28 * s, 4 * s); ctx.fill()
+    setc(ctx, '#0E1014'); rrect(ctx, x - tw * 0.5, top_y + 10 * s, 26 * s, 40 * s, 5 * s); ctx.fill()     # shoulder radio
+    setc(ctx, '#0E1014'); ctx.set_line_width(3 * s); ctx.move_to(x - tw * 0.44, top_y + 10 * s); ctx.line_to(x - tw * 0.42, top_y - 14 * s); ctx.stroke()
+    for side in (-1, 1):                                                                                   # epaulettes
+        setc(ctx, '#151C2B'); rrect(ctx, x + side * tw * 0.34 - 18 * s, top_y + 2 * s, 36 * s, 14 * s, 4 * s); ctx.fill()
+
+def guard_bust(ctx, x, y, s, look=(0.0, 0.0), blink=0.0, mouth=0.0, brow=1.0, red=1.0, tears=1.0, t=0.0, arm_f=0.08,
+               elbow_f=0.15):
+    """the guard, framed chest-up (feet far below the frame at y). Returns the head centre."""
+    p = default_pose(); p.update(look=look, blink=blink, mouth=mouth, brow=brow, arm_f=arm_f, elbow_f=elbow_f)
+    # body with the hands in sleeve colour (they hang at the frame's bottom edge), then the real head on top
+    draw_character(ctx, x, y, s, dict(GUARD_HEAD, skin=GUARD_HEAD['jacket_dark']), p, facing=0)
+    top_y = y - 390 * s
+    hx, hy = x, top_y - 62 * s
+    setc(ctx, _darken(GUARD_HEAD['skin'], 0.85)); ctx.rectangle(hx - 70 * s * 0.28, top_y - 70 * s * 0.3, 70 * s * 0.56, 70 * s * 0.4); ctx.fill()
+    draw_head(ctx, hx, hy, s, GUARD_HEAD, p, 0)
+    _uniform_details(ctx, x, top_y, s)
+    R = 70 * s
+    guard_eyes(ctx, hx, hy, R, red, tears, t)
+    guard_cap(ctx, hx, hy, R)
+    return hx, hy
+
+def draw_guard_floor(ctx, x, fy, s, lift=0.0, t=0.0, sob=0.0, look=(0.0, 0.0), blink=0.0, mouth=0.0, brow=1.0, tears=1.0):
+    """the night guard sitting on the car floor hugging his knees (front view). lift 0 = face buried in the knees,
+    1 = head up. sob shakes the shoulders."""
+    lk = LOOKS['guard']
+    tw = 128 * s
+    shake = sob * 5 * s * math.sin(t * 17)
+    top_y = fy - 250 * s + shake
+    # torso
+    setc(ctx, lk['jacket']); rrect(ctx, x - tw / 2, top_y, tw, fy - top_y, 40 * s); ctx.fill()
+    _uniform_details(ctx, x, top_y, s)
+    # upper arms down the sides
+    els = []
+    for side in (-1, 1):
+        sh = (x + side * tw * 0.47, top_y + 34 * s)
+        el = (x + side * tw * 0.64, fy - 150 * s)
+        thick_line(ctx, sh, el, 36 * s, lk['jacket_dark'] if side < 0 else lk['jacket']); els.append(el)
+    # shins + knees (knees pulled up in front of the belly)
+    for side in (-1, 1):
+        kx, ky = x + side * tw * 0.24, fy - 185 * s
+        fx = x + side * tw * 0.3
+        thick_line(ctx, (kx, ky), (fx, fy - 8 * s), 50 * s, lk['pants'])
+        setc(ctx, _darken(lk['pants'], 1.25)); ellipse(ctx, kx, ky, 36 * s, 30 * s); ctx.fill()
+        setc(ctx, lk['shoes']); ellipse(ctx, fx + side * 6 * s, fy, 30 * s, 13 * s); ctx.fill()
+    # head: buried (only the cap's crown shows above the knees) or lifted
+    R = 70 * s
+    if lift < 0.5:
+        hx, hy = x, fy - 222 * s + shake
+        setc(ctx, lk['hair']); ellipse(ctx, hx, hy + R * 0.25, R * 0.85, R * 0.6); ctx.fill()
+        guard_cap(ctx, hx, hy, R, top=1.0)
+    else:
+        hx, hy = x, top_y - 60 * s
+        p = default_pose(); p.update(look=look, blink=blink, mouth=mouth, brow=brow)
+        setc(ctx, _darken(lk['skin'], 0.85)); ctx.rectangle(hx - R * 0.28, top_y - R * 0.3, R * 0.56, R * 0.4); ctx.fill()
+        draw_head(ctx, hx, hy, s, lk, p, 0)
+        guard_eyes(ctx, hx, hy, R, 1.0, tears, t)
+        guard_cap(ctx, hx, hy, R)
+    # forearms wrapped around the knees, hands clasped
+    for side, el in zip((-1, 1), els):
+        hd = (x - side * tw * 0.08, fy - 168 * s + shake * 0.5)
+        thick_line(ctx, el, hd, 32 * s, lk['jacket'])
+        setc(ctx, lk['skin']); circle(ctx, hd[0], hd[1], 17 * s); ctx.fill()
+    return hx, hy
+
+# end door (between cars), seen flat on from inside the car
+ED_X0, ED_X1, ED_Y0, ED_Y1 = 300, 780, 430, 1720
+
+def end_door(ctx, t, k=0.0, behind=None, flicker=0.0):
+    """the end door to the next car. k 0..1 slides the single leaf left into the wall; behind(ctx, t) = the next car."""
+    lv = light_level(t, flicker)
+    if behind:
+        ctx.save(); ctx.rectangle(ED_X0, ED_Y0, ED_X1 - ED_X0, ED_Y1 - ED_Y0); ctx.clip(); behind(ctx, t); ctx.restore()
+    else:
+        setc(ctx, GLASS); ctx.rectangle(ED_X0, ED_Y0, ED_X1 - ED_X0, ED_Y1 - ED_Y0); ctx.fill()
+    ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    ctx.rectangle(-400, -400, W + 800, H + 800); ctx.rectangle(ED_X0, ED_Y0, ED_X1 - ED_X0, ED_Y1 - ED_Y0)
+    setc(ctx, PANEL_D); ctx.fill()
+    ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+    vgrad(ctx, -400, -400, W + 800, 520, '#C9CFC6', '#B9C0B8')
+    setc(ctx, '#FFFFF2' if lv > 0.5 else '#6A6E68'); rrect(ctx, -400, 40, W + 800, 30, 10); ctx.fill()
+    setc(ctx, '#15171A'); rrect(ctx, 250, 200, 580, 150, 14); ctx.fill()                                  # dead sign
+    led_text(ctx, 'NEXT CAR', 270, 215, 540, 120, AMBER, t=t)
+    for x in (60, 1020):
+        draw_pole(ctx, x, -400, H + 400, 34)
+    setc(ctx, '#7D868B'); ctx.set_line_width(24); ctx.rectangle(ED_X0 - 12, ED_Y0 - 12, ED_X1 - ED_X0 + 24, ED_Y1 - ED_Y0 + 12); ctx.stroke()
+    w = ED_X1 - ED_X0
+    x0 = ED_X0 - ease(k) * (w - 30)
+    ctx.save(); ctx.rectangle(ED_X0, ED_Y0, w, ED_Y1 - ED_Y0); ctx.clip()
+    wx0, wx1, wy0, wy1 = x0 + 110, x0 + w - 110, ED_Y0 + 140, ED_Y0 + 640
+    ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    ctx.rectangle(x0, ED_Y0, w, ED_Y1 - ED_Y0); rrect(ctx, wx0, wy0, wx1 - wx0, wy1 - wy0, 22)
+    setc(ctx, '#8E979C'); ctx.fill()
+    ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+    setc(ctx, GLASS, 0.5); rrect(ctx, wx0, wy0, wx1 - wx0, wy1 - wy0, 22); ctx.fill()
+    setc(ctx, '#5E676C'); ctx.set_line_width(8); rrect(ctx, wx0, wy0, wx1 - wx0, wy1 - wy0, 22); ctx.stroke()
+    setc(ctx, '#C9D0D4'); rrect(ctx, x0 + w - 70, ED_Y0 + 700, 26, 170, 12); ctx.fill()                  # handle
+    setc(ctx, '#1C1F22'); ctx.rectangle(x0 + w - 14, ED_Y0, 14, ED_Y1 - ED_Y0); ctx.fill()
+    ctx.restore()
+    setc(ctx, '#2E3236'); ctx.rectangle(-400, ED_Y1, W + 800, H); ctx.fill()
+    setc(ctx, '#9AA0A3'); ctx.rectangle(ED_X0 - 20, ED_Y1, ED_X1 - ED_X0 + 40, 24); ctx.fill()
+    g = cairo.LinearGradient(0, 0, 0, H)
+    g.add_color_stop_rgba(0, 0.02, 0.06, 0.08, 0.12); g.add_color_stop_rgba(1, 0.0, 0.02, 0.04, 0.5)
+    ctx.rectangle(-W, -H, W * 3, H * 3); ctx.set_source(g); ctx.fill()
+    if lv < 0.5:
+        shade(ctx, 0.6)
+
+def wrist_grab(ctx, t, k=1.0, squeeze=0.0):
+    """close-up: your forearm (red hoodie) across the frame; the guard's hand (navy cuff) comes down and clamps
+    the wrist. k 0..1 = the hand arriving, squeeze 0..1 = fingers digging in."""
+    you = LOOKS['you']
+    g = LOOKS['guard']
+    a0, a1 = (-160, 1560), (640, 1030)
+    ux, uy = a1[0] - a0[0], a1[1] - a0[1]; L = math.hypot(ux, uy); ux, uy = ux / L, uy / L
+    nx, ny = -uy, ux                                        # perpendicular, pointing down-right
+    if ny < 0:
+        nx, ny = -nx, -ny
+    thick_line(ctx, a0, a1, 200, you['jacket'])
+    for j in range(4):                                       # sleeve folds
+        u = 0.25 + j * 0.17
+        px, py = a0[0] + ux * L * u, a0[1] + uy * L * u
+        setc(ctx, you['jacket_dark'], 0.6); ctx.set_line_width(7)
+        ctx.move_to(px - nx * 70, py - ny * 70); ctx.curve_to(px - nx * 20 + ux * 20, py - ny * 20 + uy * 20, px + nx * 20 + ux * 20, py + ny * 20 + uy * 20, px + nx * 70, py + ny * 70); ctx.stroke()
+    cx, cy = a1[0] + ux * 30, a1[1] + uy * 30                 # cuff + hand
+    thick_line(ctx, (a1[0] - ux * 40, a1[1] - uy * 40), (cx, cy), 210, you['jacket_dark'])
+    setc(ctx, you['skin']); ellipse(ctx, cx + ux * 130, cy + uy * 130, 120, 100); ctx.fill()
+    for j in range(4):
+        fx, fy = cx + ux * 200 + nx * (-55 + j * 37), cy + uy * 200 + ny * (-55 + j * 37)
+        setc(ctx, _darken(you['skin'], 0.9)); circle(ctx, fx, fy, 30); ctx.fill()
+    # guard's hand on your wrist
+    wpx, wpy = a0[0] + ux * L * 0.78, a0[1] + uy * L * 0.78
+    dx, dy = ux * 1.0 - nx * 0.8, uy * 1.0 - ny * 0.8
+    dl = math.hypot(dx, dy); dx, dy = dx / dl, dy / dl
+    off = (1 - ease(k)) * 620
+    px, py = wpx - nx * 105 + dx * off, wpy - ny * 105 + dy * off
+    thick_line(ctx, (px + dx * 90, py + dy * 90), (px + dx * 900, py + dy * 900), 190, g['jacket'])
+    thick_line(ctx, (px + dx * 80, py + dy * 80), (px + dx * 140, py + dy * 140), 196, g['jacket_dark'])
+    setc(ctx, '#E9ECEE'); ctx.set_line_width(10); ctx.move_to(px + dx * 80 - ux * 95, py + dy * 80 - uy * 95); ctx.line_to(px + dx * 80 + ux * 95, py + dy * 80 + uy * 95); ctx.stroke()
+    setc(ctx, g['skin']); ellipse(ctx, px, py, 130, 105); ctx.fill()
+    wrap = ease(prog(k, 0.75, 1.0))
+    for j, o in enumerate((-78, -26, 26, 78)):
+        sx, sy = px + ux * o, py + uy * o
+        ln = lerp(90, 188 + 14 * squeeze, wrap)
+        ex, ey = sx + nx * ln, sy + ny * ln
+        thick_line(ctx, (sx, sy), (ex, ey), 50, g['skin'])
+        setc(ctx, _darken(g['skin'], 0.85)); circle(ctx, ex, ey, 24); ctx.fill()
+        setc(ctx, _darken(g['skin'], 0.8), 0.6); ctx.set_line_width(3)
+        ctx.move_to(sx + nx * ln * 0.55 - ux * 14, sy + ny * ln * 0.55 - uy * 14); ctx.line_to(sx + nx * ln * 0.55 + ux * 14, sy + ny * ln * 0.55 + uy * 14); ctx.stroke()
+    thick_line(ctx, (px - ux * 100, py - uy * 100), (px - ux * 180 + nx * 70, py - uy * 180 + ny * 70), 54, _darken(g['skin'], 0.95))
