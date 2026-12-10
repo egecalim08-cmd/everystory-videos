@@ -13,7 +13,7 @@ Usage (repo root, after tools/setup.sh):
   python3 episodes/inthistown_01/episode.py stills [t ...]   # QA frames -> out/stills
   python3 episodes/inthistown_01/episode.py video [part n]   # full render + audio -> out/final.mp4
 """
-import json, math, sys, subprocess
+import json, math, os, sys, subprocess
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / 'engine'))
@@ -1057,6 +1057,8 @@ def voice_track():
         j = int(S[i] * SR); voice[j:j + len(x)] += x[:len(voice) - j]
     return voice
 
+NOMUSIC = os.environ.get('NOMUSIC') == '1'
+
 def build_sfx():
     tr = Track(DUR)
     rng = np.random.default_rng(31)
@@ -1097,20 +1099,23 @@ def build_sfx():
     night = S[6] - 0.1
     k = 0
     tt = 0.15
+    # NOMUSIC=1: music muted (Ege adds the song in the YouTube app); the loop still runs at gain 0
+    # so the random noise of every SFX after it stays identical to the original mix
+    mg = 0.0 if NOMUSIC else 1.0
     while tt < night - 0.2:
         semis = mel[k % len(mel)]
-        note(tt, base * 2 ** (semis / 12), 0.3, 0.07)
+        note(tt, base * 2 ** (semis / 12), 0.3, 0.07 * mg)
         if k % 2 == 0:
-            bass(tt, base / 4 * (2 ** ([0, 0, 5, 7][(k // 4) % 4] / 12)), 0.4, 0.09)
+            bass(tt, base / 4 * (2 ** ([0, 0, 5, 7][(k // 4) % 4] / 12)), 0.4, 0.09 * mg)
         if k % 4 == 2:
-            click(tt, 0.05, 0.02)
+            click(tt, 0.05 * mg, 0.02)
         tt += beat / 2; k += 1
     # loop: the same music returns for the last line so it can loop into the start
     tt = S[14] - 0.1; k = 0
     while tt < DUR - 0.05:
-        note(tt, base * 2 ** (mel[k % len(mel)] / 12), 0.3, 0.07)
+        note(tt, base * 2 ** (mel[k % len(mel)] / 12), 0.3, 0.07 * mg)
         if k % 2 == 0:
-            bass(tt, base / 4 * (2 ** ([0, 0, 5, 7][(k // 4) % 4] / 12)), 0.4, 0.09)
+            bass(tt, base / 4 * (2 ** ([0, 0, 5, 7][(k // 4) % 4] / 12)), 0.4, 0.09 * mg)
         tt += beat / 2; k += 1
     # joke accents
     bark(cap_t(1, 'chase') + 0.05, 0.22)
@@ -1159,6 +1164,15 @@ if __name__ == '__main__':
         k, n = int(sys.argv[2]), int(sys.argv[3])
         N = int(round(DUR * FPS)); step = (N + n - 1) // n
         render_video(OUT / f'part{k}.mp4', k * step, (k + 1) * step)
+    elif mode == 'nomusic':                     # same picture as videos/inthistown_01.mp4, audio without music
+        NOMUSIC = True
+        mix_audio(voice_track(), build_sfx(), OUT / 'mix_nomusic.wav')
+        src = HERE.parent.parent / 'videos' / 'inthistown_01.mp4'
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', str(src), '-i', str(OUT / 'mix_nomusic.wav'),
+                        '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
+                        '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-shortest', '-movflags', '+faststart',
+                        str(OUT / 'final_nomusic.mp4')], check=True)          # picture copied, only the audio changes
+        print('final ->', OUT / 'final_nomusic.mp4')
     elif mode == 'audio':
         mix_audio(voice_track(), build_sfx(), OUT / 'mix.wav')
     else:
