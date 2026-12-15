@@ -38,6 +38,7 @@ local function setupChar(name)
   local src = cast:WaitForChild(name, 10)
   if not src then warn("missing " .. name); return nil end
   local m = src:Clone()
+  pcall(function() game:GetService("ContentProvider"):PreloadAsync({m}) end)
   local hum = m:FindFirstChildOfClass("Humanoid")
   local hrp = m:FindFirstChild("HumanoidRootPart")
   hrp.Anchored = true
@@ -82,7 +83,7 @@ end
 
 local function place(c, pos, yaw, groundY)
   if not c then return end
-  c.hrp.CFrame = CFrame.new(pos.X, groundY + c.foot, pos.Z) * CFrame.Angles(0, yaw, 0)
+  c.hrp.CFrame = CFrame.new(pos.X, groundY + c.foot, pos.Z) * CFrame.Angles(0, yaw + math.pi, 0)
 end
 
 local function hide(c) if c then c.hrp.CFrame = CFrame.new(0, -200, 0) end end
@@ -365,6 +366,7 @@ end
 
 -- ---------------------------------------------------------------- run
 H = setupChar("Hero"); B = setupChar("Baller"); D = setupChar("Director")
+pcall(function() game:GetService("ContentProvider"):PreloadAsync({workspace}) end)
 cam.CameraType = Enum.CameraType.Scriptable
 local list = {}
 local cfg = RS:FindFirstChild("ShotList")
