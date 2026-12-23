@@ -35,15 +35,18 @@ class P:
     def __init__(self, skin=0, hair=(0.25, 0.16, 0.1), shirt=SKY, style="short", pants=(0.2, 0.24, 0.4)):
         self.skin = SKIN[skin]; self.hair = hair; self.shirt = shirt; self.style = style; self.pants = pants
 
-def person(ctx, p, x, y, s=1.0, expr="neutral", la=(0.15, 0.1), ra=(-0.15, -0.1), tilt=0.0, talk=0.0, look=(0, 0), blink=False, legs=True, lean=0.0, t=0.0):
+def person(ctx, p, x, y, s=1.0, expr="neutral", la=(0.15, 0.1), ra=(-0.15, -0.1), tilt=0.0, talk=0.0, look=(0, 0), blink=False, legs=True, lean=0.0, t=0.0, step=None, blush=0.0):
     ctx.new_path()
     """(x,y) = hips. la/ra = (upper, lower) arm angles in radians from straight down (positive = forward/outward to the character's right side of screen)."""
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(lean)
     # legs
     if legs:
-        fillc(ctx, p.pants)
-        rrect(ctx, -52, -10, 46, 190, 20); ctx.fill(); rrect(ctx, 6, -10, 46, 190, 20); ctx.fill()
-        fillc(ctx, (0.15, 0.15, 0.18)); rrect(ctx, -60, 165, 62, 28, 12); ctx.fill(); rrect(ctx, 2, 165, 62, 28, 12); ctx.fill()
+        for k, lx in enumerate((-29, 29)):
+            ang = 0.0 if step is None else 0.42 * math.sin(step + k * math.pi)
+            ctx.save(); ctx.translate(lx, 0); ctx.rotate(ang)
+            fillc(ctx, p.pants); rrect(ctx, -23, -10, 46, 190, 20); ctx.fill()
+            fillc(ctx, (0.15, 0.15, 0.18)); rrect(ctx, -31, 165, 62, 28, 12); ctx.fill()
+            ctx.restore()
     # arms behind torso? draw torso first then arms on top
     def arm(sx, sy, a1, a2, side):
         ctx.save(); ctx.translate(sx, sy); ctx.rotate(-a1 * side)
@@ -110,6 +113,8 @@ def person(ctx, p, x, y, s=1.0, expr="neutral", la=(0.15, 0.1), ra=(-0.15, -0.1)
         ctx.arc(0, my - 4, 10, 0.2 * math.pi, 0.8 * math.pi); ctx.stroke()
     else:
         ctx.move_to(-16, my); ctx.line_to(16, my); ctx.stroke()
+    if blush > 0:
+        fillc(ctx, (1, 0.3, 0.35), 0.55 * blush); ctx.arc(-46, ey + 28, 20, 0, 2 * math.pi); ctx.fill(); ctx.arc(46, ey + 28, 20, 0, 2 * math.pi); ctx.fill()
     if expr in ("happy", "smug", "love"):
         fillc(ctx, (1, 0.5, 0.5), 0.35); ctx.arc(-48, ey + 26, 14, 0, 2 * math.pi); ctx.fill(); ctx.arc(48, ey + 26, 14, 0, 2 * math.pi); ctx.fill()
     ctx.restore()

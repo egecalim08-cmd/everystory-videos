@@ -13,7 +13,7 @@ if slug.startswith("space"):
     import vspace as V; from space import new_frame, bloom, vignette, W, H
     SC = {"space_size": V.V1, "space_life": V.V2, "space_weird": V.V3}[slug]
 else:
-    import vpsy as V; from space import new_frame, W, H
+    import vpsy2 as V; from space import new_frame, W, H
     SC = V.VIDEOS[slug]
 assert len(SC) == len(TEXT), (len(SC), len(TEXT))
 
