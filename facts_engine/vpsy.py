@@ -81,10 +81,11 @@ def person(ctx, p, x, y, s=1.0, expr="neutral", la=(0.15, 0.1), ra=(-0.15, -0.1)
     # face
     ex, ey = 28, hy - 4
     lx, ly = look[0] * 7, look[1] * 6
-    if blink or expr == "sleep":
+    if blink or expr in ("sleep", "yawn", "laugh"):
         ctx.set_source_rgb(0.15, 0.1, 0.1); ctx.set_line_width(6)
         for sx in (-1, 1):
-            ctx.arc(sx * ex, ey + 2, 12, 0.15 * math.pi, 0.85 * math.pi); ctx.stroke()
+            if expr == "laugh": ctx.arc(sx * ex, ey + 8, 12, 1.15 * math.pi, 1.85 * math.pi); ctx.stroke()
+            else: ctx.arc(sx * ex, ey + 2, 12, 0.15 * math.pi, 0.85 * math.pi); ctx.stroke()
     else:
         big = 1.25 if expr in ("shock", "scared", "awake") else 1.0
         for sx in (-1, 1):
@@ -100,7 +101,11 @@ def person(ctx, p, x, y, s=1.0, expr="neutral", la=(0.15, 0.1), ra=(-0.15, -0.1)
     # mouth
     my = hy + 40
     ctx.set_source_rgb(0.45, 0.15, 0.15); ctx.set_line_width(6)
-    if talk > 0:
+    if expr == "yawn":
+        ctx.save(); ctx.translate(0, my + 4); ctx.scale(0.8, 1.25); ctx.arc(0, 0, 24, 0, 2 * math.pi); ctx.restore(); ctx.set_source_rgb(0.35, 0.08, 0.1); ctx.fill()
+    elif expr == "laugh":
+        ctx.move_to(-30, my - 8); ctx.curve_to(-26, my + 34, 26, my + 34, 30, my - 8); ctx.close_path(); ctx.set_source_rgb(0.4, 0.1, 0.12); ctx.fill()
+    elif talk > 0:
         o = 6 + 16 * talk
         ctx.save(); ctx.translate(0, my); ctx.scale(1, o / 18); ctx.arc(0, 0, 18, 0, 2 * math.pi); ctx.restore(); ctx.fill()
     elif expr in ("happy", "smug"):
